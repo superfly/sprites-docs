@@ -37,13 +37,15 @@ If you already use Sprites 1, check these before you move work over:
 
 ## Get access
 
-Sprites 2 is opt-in during the beta. Your organization has to be opted in before it can use Sprites 2.
+Sprites 2 is opt-in during the beta. To join, click **Try the beta** in the Fly.io dashboard. This creates a new organization for Sprites 2, linked to your existing one for billing, so you don't need to add a new card. Your existing organization and its Sprites don't change.
 
-{/* TODO(confirm): how an org opts in. Jon, 24 Nov: orgs opt in, "probably going to have people create new org that will be a sub-org so they don't need a new card". Jason, 23 Nov: the header requirement "probably could be relaxed before GA". */}
+Use the new organization's slug and tokens for everything you do with Sprites 2.
 
-To use Sprites 2 through the API, send the `Sprites-Api-Beta: 2026-12-01` header with every request. Use `Sprites-Api-Beta`, not `Sprites-Api-Version`, and don't send both: the API rejects the request with a `400` error.
+{/* TODO(confirm): Jon, 30 Nov (#fly-sprites API versioning thread): the "Try the beta" flow is being built (sprites-api#2144) and isn't turned on for anyone yet. Confirm it's live at launch, and where the button is in the dashboard. */}
 
-{/* Header behavior from sprites-api#2098 (merged 24 Nov). */}
+When you call the API, send the `Sprites-Api-Beta: 2026-12-01` header:
+
+{/* TODO(confirm): Jae, 30 Nov: the header isn't enforced yet, and Sprites 2 orgs currently work without it; "the header is preferred". Asked Jon whether the docs should say every request or just recommend it. Don't document the Sprites-Api-Version/400 behavior: it's in RouterNext, which isn't fully switched over. */}
 
 ```bash
 curl -sS "https://api.sprites.dev/v1/sprites" \
