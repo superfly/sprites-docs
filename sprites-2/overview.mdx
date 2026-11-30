@@ -37,15 +37,17 @@ If you already use Sprites 1, check these before you move work over:
 
 ## Get access
 
-Sprites 2 is opt-in during the beta. To join, click **Try the beta** in the Fly.io dashboard. This creates a new organization for Sprites 2, linked to your existing one for billing, so you don't need to add a new card. Your existing organization and its Sprites don't change.
+Sprites 2 is opt-in during the beta. To join, click **Try the beta** at the top of the Sprites page in the Fly.io dashboard. This creates a new organization for Sprites 2, billed through your existing one, so you don't need to add a new card. Your existing organization and its Sprites don't change.
+
+The new organization starts empty. It doesn't bring over your connectors or anything else from your existing organization.
 
 Use the new organization's slug and tokens for everything you do with Sprites 2.
 
-{/* TODO(confirm): Jon, 30 Nov (#fly-sprites API versioning thread): the "Try the beta" flow is being built (sprites-api#2144) and isn't turned on for anyone yet. Confirm it's live at launch, and where the button is in the dashboard. */}
+{/* TODO(confirm): Jon, 30 Nov: the button ships behind a feature flag "until we decide to proceed"; rollout is internal, then groups, then everyone. Merge when it's open to everyone. Details from Jon's internal Discourse post "Sprites 2 beta coming in hot". */}
 
-When you call the API, send the `Sprites-Api-Beta: 2026-12-01` header:
+To use Sprites 2 through the API, send the `Sprites-Api-Beta: 2026-12-01` header with every request:
 
-{/* TODO(confirm): Jae, 30 Nov: the header isn't enforced yet, and Sprites 2 orgs currently work without it; "the header is preferred". Asked Jon whether the docs should say every request or just recommend it. Don't document the Sprites-Api-Version/400 behavior: it's in RouterNext, which isn't fully switched over. */}
+{/* Jae, 30 Nov: send it on every request, even though the server currently responds without it. Don't document the Sprites-Api-Version/400 behavior: it's in the new router, which isn't fully switched over. */}
 
 ```bash
 curl -sS "https://api.sprites.dev/v1/sprites" \
@@ -86,7 +88,7 @@ Usage is billed per second, with no minimum. CPU, memory and hot storage bill wh
 | Hot storage, while the Sprite is awake | $0.000683 per GB-hour ($0.50 per GB-month) |
 | Cold storage, for as long as you keep it | $0.000027 per GB-hour ($0.02 per GB-month) |
 
-{/* TODO(confirm with Gary before launch): rates copied from fly.io/pricing (Sprites section) on 23 Nov. Matt and Jason confirmed S2 uses them "for the time being"; rates are set in Metronome and Gary is firming them up for launch, so they might change. */}
+{/* Gary, 30 Nov: rates match fly.io/pricing and are fine to change. His meter is "Reserved RAM", but Matt asked for "on request" wording, not "reservation". His table also has S3 meters (writes/listings $0.005 per 1,000, egress $0.09/GiB); ask Gary what they cover before adding them. */}
 
 How memory is billed depends on how much a Sprite has:
 
@@ -124,4 +126,5 @@ These aren't part of Sprites 2 yet:
 - [Sprites 2 feature guides](https://sprites2-docs.fly.dev/) walk through each feature with examples.
 - Run `ssh docs@sprites.dev` for the full Sprites 2 reference, written for people and agents. You don't need an account.
 - [Get started with Sprites 2](/sprites-2/getting-started) walks you through your first Sprite.
-{/* TODO: add where to report beta problems. Jon, 24 Nov: undecided, coordinate with Sam Wilson or Julie; he may add a feedback option. Asked them 30 Nov. */}
+- Report problems through the [Fly.io support portal](https://fly.io/dashboard/support).
+{/* TODO(confirm): Sam, 30 Nov: beta orgs get support portal access once the Try the beta button is wired up. Confirm before merge. */}
