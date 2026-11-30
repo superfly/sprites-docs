@@ -68,7 +68,7 @@ The **Gateway Playground** at the bottom lets you fire a real request from any o
 Once the policy grants access, a Sprite calls the connector by hitting the gateway URL. The host depends on which generation of Sprite is calling:
 
 - **Current Sprites** reach the platform over a private bridge: `http://sprite.internal/v1/gateway/<provider>/<connection_id>/<path>`. That's plain HTTP on port 80 to the Sprite's own link with the platform, not the public Sprites API.
-- **Classic Sprites** call the public API directly: `https://api.sprites.dev/v1/gateway/<provider>/<connection_id>/<path>`.
+- **Classic Sprites** call the public gateway directly, identified by their Fly-Src identity: `https://api.sprites.dev/v1/gateway/<provider>/<connection_id>/<path>`. If `SPRITE_CONNECTOR_GATEWAY_URL` is set in the Sprite, sprite-env uses that gateway instead.
 
 Either way, there's no `Authorization` header — the gateway identifies the calling Sprite from its platform identity. Whatever path you append after the connector ID gets forwarded to the provider with the stored credential attached.
 
@@ -80,7 +80,7 @@ curl -X POST "http://sprite.internal/v1/gateway/github/conn_gh789abc012/repos/ac
   -d '{"title": "Flaky test in CI", "body": "Opened from a Sprite"}'
 ```
 
-On a classic Sprite, swap the host for `https://api.sprites.dev`.
+On a classic Sprite, swap the host for the gateway sprite-env is configured for (`SPRITE_CONNECTOR_GATEWAY_URL`), normally `https://api.sprites.dev`.
 
 You don't need to construct the URL by hand. The connector detail page shows the exact gateway URL for each connector, and inside the Sprite `sprite-env connectors find <service>` prints it as `gateway_base_url` (see [Using connectors with a coding agent](#using-connectors-with-a-coding-agent)).
 
@@ -123,7 +123,7 @@ The detail page adds a **Usage** strip at the top showing your spend over the la
 
 ## Using connectors with a coding agent
 
-A coding agent running inside a Sprite doesn't have to learn any of the URLs above. Every Sprite carries guidance that points the agent at connectors first. Current Sprites ship a `sprite` skill and `/.fly/AGENTS.md`; classic Sprites ship the `sprite-api-gateway` skill under `~/.claude/skills/`, `~/.cursor/skills/`, `~/.codex/skills/`, and `~/.gemini/skills/`. Both say the same thing: before asking you for an API key, whenever a task names a third-party service, when an upstream API answers `401` or `403`, or when egress denies a host, run
+A coding agent running inside a Sprite doesn't have to learn any of the URLs above. Every Sprite carries guidance that points the agent at connectors first. Current Sprites ship a `sprite` skill and `/.fly/AGENTS.md`; classic Sprites copy the `sprite-api-gateway` skill into each agent's skills directory: `~/.claude/skills/`, `~/.codex/skills/`, `~/.cursor/skills/`, `~/.gemini/skills/`, `~/.copilot/skills/`, `~/.grok/skills/`, `~/.pi/agent/skills/`, `~/.gemini/antigravity-cli/skills/`, and `~/.config/muse/skills/`. Both say the same thing: before asking you for an API key, whenever a task names a third-party service, when an upstream API answers `401` or `403`, or when egress denies a host, run
 
 ```bash
 sprite-env connectors find <service or host>
@@ -154,21 +154,23 @@ Host matches win over name matches, and ties go to `connected`, then `restricted
 
 `sprite-env connectors list` prints the raw list, and `sprite-env connectors get <id>` prints one entry. On current Sprites, `sprite-env discover` also includes a connector summary under `connectors`.
 
-Every Sprite in the organization can see the `restricted` bucket. It carries names and descriptions only, never credentials, account identifiers, or gateway URLs, so a denied Sprite can tell you a connector exists without being able to use it.
+Every Sprite in the organization can see the `restricted` bucket. Each entry carries `id`, `provider`, `display_name`, `description`, `connection_type`, `access_reason`, `manage_url`, `upstream_host`, `categories`, and `keywords`, never credentials, account names, or gateway URLs, so a denied Sprite can tell you a connector exists without being able to use it.
 
 ### The list endpoint
 
-Under the hood, `find` reads `GET /v1/gateway/list`: `http://sprite.internal/v1/gateway/list` from a current Sprite, `https://api.sprites.dev/v1/gateway/list` from a classic one. The response has three buckets:
+Under the hood, `find` reads `GET /v1/gateway/list`: `http://sprite.internal/v1/gateway/list` from a current Sprite, and from a classic one the same path on the gateway sprite-env is configured for, normally `https://api.sprites.dev/v1/gateway/list`. The response has three buckets:
 
-- **`connections`** — connectors this Sprite may use. Each carries the `gateway_base_url` to call, a `manage_url` for its dashboard page, and `upstream_host`, the provider host the gateway forwards to. OAuth connectors also carry a `request_scopes_url` for granting extra scopes.
-- **`restricted`** — connectors that exist in your organization but whose access policy denies this Sprite. Each carries `manage_url`, `access_reason` (why the policy denies this Sprite, for example a missing label), and `upstream_host`. There's no gateway URL to call.
-- **`available`** — every provider your organization may add, whether or not a connection to it already exists. Each carries `setup_url`, `auth_kind` (`oauth`, `api_key`, or `managed`), and `upstream_host`. `find` ranks an existing connection above its provider's catalog entry, so an `available` match means nothing usable or visible was found first.
+- **`connections`** — connectors this Sprite may use. Each carries the `gateway_base_url` to call, a `manage_url` for its dashboard page, `upstream_host` (the provider host the gateway forwards to), and a `request_scopes_url` for granting extra scopes.
+- **`restricted`** — connectors that exist in your organization but whose access policy denies this Sprite. Each carries `manage_url`, `access_reason` (why the policy denies this Sprite, for example a missing label), and `upstream_host`. For Custom API and S3 object-store connectors, `upstream_host` is the host your organization configured. There's no gateway URL to call.
+- **`available`** — every provider that can be set up from the dashboard, including ones already connected. Each carries `setup_url`, `auth_kind` (`oauth`, `api_key`, or `managed`), and `upstream_host`. `find` ranks an existing connection above its provider's catalog entry, so an `available` match means nothing usable or visible was found first.
 
 Entries in all three buckets carry `display_name`, `description`, `categories`, and `keywords`, which is what `find` matches on.
 
 ### What `setup_url` does
 
-`setup_url` opens the dashboard's **Add connector** page with the provider pre-selected and the name of the Sprite that asked filled into the Sprite access field, as a name prefix. Saving the form creates the connector with an access policy that allows that Sprite, and any Sprite whose name starts the same way. The admin can edit or clear the prefix before saving. For OAuth providers, the prefix shows up as an unsaved pre-fill on the connector's page after the provider redirects back, and it's stored only when the admin clicks **Save**.
+`setup_url` opens the dashboard's **Add connector** page with the provider pre-selected and the name of the Sprite that asked filled into the Sprite access field, as a name prefix. The admin can edit or clear the prefix before saving.
+
+For a plain create, such as a new API-key connector, saving the form creates the connector with an access policy that allows that Sprite, and any Sprite whose name starts the same way. Other setups apply nothing on create. OAuth providers, managed connectors, S3 object-store connectors, and an API-key update whose saved policy differs all land on the connector's page with the Sprite pre-filled, and the policy is stored only when the admin clicks **Save** there.
 
 The link pre-fills a form that a human submits. It doesn't grant access by itself, and no organization token is ever placed inside the Sprite, so creating connectors and changing policies stays in the dashboard.
 
@@ -177,7 +179,7 @@ The practical effect: once an organization admin has set up a GitHub connector a
 <Tip>
 **Which generation is this Sprite?**
 
-`sprite-env connectors find` works on both. If `/.fly/AGENTS.md` exists, the Sprite is the current generation and talks to the gateway at `http://sprite.internal`; otherwise it's a classic Sprite calling `https://api.sprites.dev`.
+`sprite-env connectors find` works on both. If `/.fly/AGENTS.md` exists, the Sprite is the current generation and talks to the gateway at `http://sprite.internal`; otherwise it's a classic Sprite calling the gateway sprite-env is configured for, normally `https://api.sprites.dev`.
 </Tip>
 
 ## Common errors
@@ -189,7 +191,7 @@ The connector has no access policy, or the policy doesn't grant access to the ca
 Either the path matches a blocked endpoint, or an allowed-endpoints list is set and this path isn't on it. Check both lists on the connector's detail page.
 
 **`401 unauthorized` from the gateway**
-The request didn't arrive with valid Fly.io identity headers. Gateway calls must originate from inside a running Sprite, not from your laptop or CI.
+The gateway couldn't verify the calling Sprite's identity. Gateway calls must originate from inside a running Sprite, not from your laptop or CI. A current Sprite must call `http://sprite.internal/v1/gateway/...`; the public `https://api.sprites.dev` gateway answers it `401 could not verify sprite identity`. The same message can come back as a `404` when the Sprite or its app isn't indexed or assigned yet.
 
 **OAuth callback returns `failed to exchange authorization code`**
 The authorization code was already used or has expired. Restart the connection from the dashboard.
