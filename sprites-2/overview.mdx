@@ -28,21 +28,22 @@ Sprites 2 is a new version of Sprites, rebuilt on new infrastructure. A Sprite i
 If you already use Sprites 1, check these before you move work over:
 
 - **The API is different.** Sprites 2 has its own OpenAPI description at `https://api.sprites.dev/v1/openapi.json`. Some Sprites 1 endpoints don't exist in Sprites 2, including `fs/read` and `fs/list`.
-{/* TODO(confirm): API hostname after the AWS cutover. Keep the base URL in this one place if it changes. */}
 - **No `/proxy` endpoint.** Use per-service URLs, or forward a local port with `ssh -L` for things like login flows that expect `localhost`.
 - **Memory is billed differently.** See [Pricing](#pricing).
 - **One root disk.** Each Sprite has one durable root disk. OS updates, installed software and your data all live on it. There's no separate data disk yet.
-{/* TODO(confirm): a separate /data disk is on the boundary doc's in list, but Jason said on 9 Nov it isn't built. Does it ship for the beta? */}
+{/* TODO(confirm): a separate /data disk is on the boundary doc's in list, but Jason said on 9 Nov it isn't built. Asked 24 Nov; Jason asked if this meant multiple mount points. Re-asked 30 Nov as: a second disk mounted at /data, separate from the root disk. */}
 - **One region.** Sprites 2 runs in North America only, in Virginia (`iad`). You can't choose a region yet.
 - **No migration tool.** There's no automatic way to move a Sprite from Sprites 1 to Sprites 2. Create a new Sprite and copy over what you need.
 
 ## Get access
 
-Sprites 2 is opt-in during the beta.
+Sprites 2 is opt-in during the beta. Your organization has to be opted in before it can use Sprites 2.
 
-To use Sprites 2 through the API, send the `Sprites-Api-Beta: 2026-12-01` header with every request:
+{/* TODO(confirm): how an org opts in. Jon, 24 Nov: orgs opt in, "probably going to have people create new org that will be a sub-org so they don't need a new card". Jason, 23 Nov: the header requirement "probably could be relaxed before GA". */}
 
-{/* TODO(confirm): Jason, 23 Nov: the header requirement "probably could be relaxed before GA". Org opt-in and SSH/CLI: "no good answer yet". */}
+To use Sprites 2 through the API, send the `Sprites-Api-Beta: 2026-12-01` header with every request. Use `Sprites-Api-Beta`, not `Sprites-Api-Version`, and don't send both: the API rejects the request with a `400` error.
+
+{/* Header behavior from sprites-api#2098 (merged 24 Nov). */}
 
 ```bash
 curl -sS "https://api.sprites.dev/v1/sprites" \
@@ -91,7 +92,7 @@ How memory is billed depends on how much a Sprite has:
 - **More than 16 GB, up to 32 GB:** billed on the memory you request, for every second the Sprite runs, whether or not it's in use.
 
 {/* Matt asked for "on request" wording, not "reservation", so it isn't confused with Machines reservations. Jason confirmed 23 Nov that Sprites over 16 GB can be created, up to 32 GB. */}
-{/* TODO(confirm with Jason): his 23 Nov pricing notes say a Sprite is also billed at its full size "on a host without dynamic memory". Can that happen to beta users? If so, say so here. */}
+{/* Jon, 24 Nov: beta Sprites up to 16 GB get dynamic billing; over 16 GB pay for the full amount. No host caveat needed. */}
 
 Cold storage covers everything a Sprite keeps on disk, including its checkpoints and any saved suspend image. Ephemeral disks don't count toward storage.
 
@@ -121,4 +122,4 @@ These aren't part of Sprites 2 yet:
 - [Sprites 2 feature guides](https://sprites2-docs.fly.dev/) walk through each feature with examples.
 - Run `ssh docs@sprites.dev` for the full Sprites 2 reference, written for people and agents. You don't need an account.
 - [Get started with Sprites 2](/sprites-2/getting-started) walks you through your first Sprite.
-{/* TODO: add where to report beta problems. Asked 23 Nov, no answer yet. */}
+{/* TODO: add where to report beta problems. Jon, 24 Nov: undecided, coordinate with Sam Wilson or Julie; he may add a feedback option. Asked them 30 Nov. */}
