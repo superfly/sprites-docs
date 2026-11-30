@@ -88,7 +88,7 @@ Usage is billed per second, with no minimum. CPU, memory and hot storage bill wh
 | Hot storage, while the Sprite is awake | $0.000683 per GB-hour ($0.50 per GB-month) |
 | Cold storage, for as long as you keep it | $0.000027 per GB-hour ($0.02 per GB-month) |
 
-{/* Gary, 30 Nov: rates match fly.io/pricing and are fine to change. His meter is "Reserved RAM", but Matt asked for "on request" wording, not "reservation". His table also has S3 meters (writes/listings $0.005 per 1,000, egress $0.09/GiB); ask Gary what they cover before adding them. */}
+{/* Gary, 30 Nov: rates match fly.io/pricing and are fine to change. His meter is "Reserved RAM", but Matt asked for "on request" wording, not "reservation". His table also has storage request and egress meters (writes/listings $0.005 per 1,000, egress $0.09/GiB). Gary and Jon, 30 Nov: call them "storage", never S3 (the backend is Tigris today and may change). Gary is checking the usage API keys; confirm users are billed for them before adding. */}
 
 How memory is billed depends on how much a Sprite has:
 
