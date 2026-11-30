@@ -31,7 +31,7 @@ If you already use Sprites 1, check these before you move work over:
 - **No `/proxy` endpoint.** Use per-service URLs, or forward a local port with `ssh -L` for things like login flows that expect `localhost`.
 - **Memory is billed differently.** See [Pricing](#pricing).
 - **One root disk.** Each Sprite has one durable root disk. OS updates, installed software and your data all live on it. There's no separate data disk yet.
-{/* TODO(confirm): a separate /data disk is on the boundary doc's in list, but Jason said on 9 Nov it isn't built. Asked 24 Nov; Jason asked if this meant multiple mount points. Re-asked 30 Nov as: a second disk mounted at /data, separate from the root disk. */}
+{/* Chris, 30 Nov: no second disk natively; workaround is a separate data Sprite (rclone + service grant). Left out of the beta docs. */}
 - **One region.** Sprites 2 runs in North America only, in Virginia (`iad`). You can't choose a region yet.
 - **No migration tool.** There's no automatic way to move a Sprite from Sprites 1 to Sprites 2. Create a new Sprite and copy over what you need.
 
