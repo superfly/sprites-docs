@@ -79,13 +79,15 @@ A Sprite with more than 16 GB of memory can stop, but it can't suspend and resum
 
 ## Pricing
 
+{/* TODO(confirm): Sprites 2.0 Beta Plan, 1 Dec: beta use is proposed to be free, shown on the invoice as comped. Not confirmed (Scott C asked on Discourse, 30 Nov). If free, say so here and adjust "billed through your existing one" in Get access. */}
+
 Usage is billed per second, with no minimum. CPU, memory and hot storage bill while a Sprite is awake, so a sleeping Sprite costs only its stored data.
 
 | Resource | Rate |
 |----------|------|
 | CPU time | $0.0385 per CPU-hour |
 | Memory | $0.021875 per GB-hour |
-| Hot storage, while the Sprite is awake | $0.000683 per GB-hour ($0.50 per GB-month) |
+| Hot storage: data in the local cache while the Sprite is awake | $0.000683 per GB-hour ($0.50 per GB-month) |
 | Cold storage, for as long as you keep it | $0.000027 per GB-hour ($0.02 per GB-month) |
 
 {/* Gary, 30 Nov: rates match fly.io/pricing and are fine to change. His meter is "Reserved RAM", but Matt asked for "on request" wording, not "reservation". His table also has storage request and egress meters (writes/listings $0.005 per 1,000, egress $0.09/GiB). Gary and Jon, 30 Nov: call them "storage", never S3 (the backend is Tigris today and may change). Gary is checking the usage API keys; confirm users are billed for them before adding. */}
