@@ -27,7 +27,7 @@ Sprites 2 is a new version of Sprites, rebuilt on new infrastructure. A Sprite i
 
 If you already use Sprites 1, check these before you move work over:
 
-- **The API is different.** Sprites 2 has its own OpenAPI description at `https://api.sprites.dev/v1/openapi.json`. Some Sprites 1 endpoints don't exist in Sprites 2, including `fs/read` and `fs/list`.
+- **The API is different.** Sprites 2 has its own OpenAPI description at `https://api.sprites.dev/openapi.json?version=beta-2026-12-01`. Some Sprites 1 endpoints don't exist in Sprites 2, including `fs/read` and `fs/list`.
 - **No `/proxy` endpoint.** Use per-service URLs, or forward a local port with `ssh -L` for things like login flows that expect `localhost`.
 - **Memory is billed differently.** See [Pricing](#pricing).
 - **One root disk.** Each Sprite has one durable root disk. OS updates, installed software and your data all live on it. There's no separate data disk yet.
@@ -110,16 +110,8 @@ ssh my-org@sprites.dev pricing
 
 These aren't part of Sprites 2 yet:
 
-- EU region and choosing a region
-- Custom domains
-- A static outbound IP for each Sprite
-- Sharing checkpoints across organizations
-- A guaranteed time a Sprite stays awake
-- A setting for the maximum time a Sprite stays awake
+- EU region
 - Moving a Sprite from Sprites 1 to Sprites 2 automatically
-- Private connections to Fly Machines and Managed Postgres
-- Header-based routing to Sprites
-- Bring your own cloud (BYOC)
 
 ## Learn more
 
