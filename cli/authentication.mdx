@@ -171,10 +171,10 @@ For CI/CD or automated environments, use `sprite auth setup --token` to configur
 
 ```bash
 # Set up authentication from a token (no browser needed)
-sprite auth setup --token "my-org/token-id/secret"
+sprite auth setup --token "$SPRITES_TOKEN"
 ```
 
-You can generate tokens at [sprites.dev/account](https://sprites.dev/account).
+You can generate tokens at [sprites.dev/account](https://sprites.dev/account). Paste the token exactly as the dashboard shows it. Depending on your organization, it starts with `fm2_` or has the form `org-slug/org-id/token-id/token-value`.
 
 ### GitHub Actions Example
 

@@ -31,7 +31,7 @@ The runner authenticates with an **environment key**, the only credential it nee
 You need:
 
 - A **Claude API key** (`ANTHROPIC_API_KEY`) to create the environment and start sessions. It stays off the Sprite; the worker and runner use only the environment key.
-- A **Sprites API token** (`org-slug/org-id/token-id/token-value`). Export it as `SPRITE_TOKEN`.
+- A **Sprites API token** from [sprites.dev/account](https://sprites.dev/account). Export it as `SPRITE_TOKEN`.
 - An **Anthropic agent**. Create one with the [Quickstart](https://platform.claude.com/docs/en/managed-agents/quickstart) and note its agent ID.
 - A **worker runtime** on the worker host: Python 3.10+ with the `anthropic` and `httpx` packages, or Node 22+ with `@anthropic-ai/sdk` and `tsx`.
 
