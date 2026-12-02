@@ -176,6 +176,20 @@ sprite auth setup --token "$SPRITES_TOKEN"
 
 You can generate tokens at [sprites.dev/account](https://sprites.dev/account). Paste the token exactly as the dashboard shows it. Depending on your organization, it starts with `fm2_` or has the form `org-slug/org-id/token-id/token-value`.
 
+<Info>
+**Tokens starting with `fm2_`:** the current `sprite` CLI release can't use them with `sprite auth setup --token` or `sprite proxy --ssh`. Use `fly sprites` from [flyctl](https://fly.io/docs/flyctl/install/) v0.5.20 or later instead. It signs in with your Fly.io account, or reads the token from `SPRITE_TOKEN`:
+
+```bash
+SPRITE_TOKEN="$SPRITES_TOKEN" fly sprites list
+```
+
+For SSH, use `fly sprites` as the ProxyCommand:
+
+```bash
+ssh -o ProxyCommand="fly sprites proxy --ssh -s %h" sprite@my-sprite
+```
+</Info>
+
 ### GitHub Actions Example
 
 ```yaml
