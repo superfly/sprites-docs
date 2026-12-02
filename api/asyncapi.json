@@ -3,7 +3,7 @@
   "info": {
     "title": "Sprites API: WebSocket",
     "version": "v0.0.1-rc48",
-    "description": "WebSocket surface of the Sprites API: exec sessions, TCP port tunnelling,\nfilesystem watching, port watching, and the multiplexed control channel.\n\n## Perspective\n\nOperations are documented from the perspective of the **Sprites API server**:\n\n* `action: receive` for messages the server receives from the client.\n* `action: send` for messages the server sends to the client.\n\n## Authentication\n\nConnections authenticate with `Authorization: Bearer <token>` on the HTTP upgrade\nrequest. Tokens have the form `<org>/<id>/<secret>`. A successful upgrade returns\n`101 Switching Protocols`.\n\n## Framing\n\nChannels carry a mix of JSON control messages and binary data frames. Binary\nframes on exec channels are prefixed with a single stream byte\n(`0x00` stdin, `0x01` stdout, `0x02` stderr, `0x03` exit code, `0x04` stdin EOF).\nThe proxy channel forwards raw TCP bytes with no framing after its init message.\n\n---\n\nTranslated from sprite-environment schema `v0.0.1-rc48` (generated `2026-08-14T23:33:28.44474263Z`).\n",
+    "description": "WebSocket surface of the Sprites API: exec sessions, TCP port tunnelling,\nfilesystem watching, port watching, and the multiplexed control channel.\n\n## Perspective\n\nOperations are documented from the perspective of the **Sprites API server**:\n\n* `action: receive` for messages the server receives from the client.\n* `action: send` for messages the server sends to the client.\n\n## Authentication\n\nConnections authenticate with `Authorization: Bearer <token>` on the HTTP upgrade\nrequest. Use the token exactly as the dashboard shows it. A successful upgrade returns\n`101 Switching Protocols`.\n\n## Framing\n\nChannels carry a mix of JSON control messages and binary data frames. Binary\nframes on exec channels are prefixed with a single stream byte\n(`0x00` stdin, `0x01` stdout, `0x02` stderr, `0x03` exit code, `0x04` stdin EOF).\nThe proxy channel forwards raw TCP bytes with no framing after its init message.\n\n---\n\nTranslated from sprite-environment schema `v0.0.1-rc48` (generated `2026-08-14T23:33:28.44474263Z`).\n",
     "contact": {
       "name": "Fly.io",
       "url": "https://sprites.dev"
@@ -302,7 +302,7 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Sprites API token in the form `<org>/<id>/<secret>`, sent as `Authorization: Bearer <token>` on the upgrade request."
+        "description": "Sprites API token, as the dashboard shows it, sent as `Authorization: Bearer <token>` on the upgrade request."
       }
     },
     "messages": {
