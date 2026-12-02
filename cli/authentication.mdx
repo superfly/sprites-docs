@@ -167,44 +167,35 @@ This removes all stored tokens and configuration.
 
 ## CI/CD Authentication
 
-For CI/CD or automated environments, use `sprite auth setup --token` to configure authentication:
+For CI/CD or automated environments, use `fly sprites` from [flyctl](https://fly.io/docs/flyctl/install/) v0.5.20 or later, with a Sprites token in `SPRITE_TOKEN`. No browser or login is needed:
 
 ```bash
-# Set up authentication from a token (no browser needed)
-sprite auth setup --token "$SPRITES_TOKEN"
+export SPRITE_TOKEN="$SPRITES_TOKEN"
+fly sprites list
 ```
 
-You can generate tokens at [sprites.dev/account](https://sprites.dev/account). Paste the token exactly as the dashboard shows it. Depending on your organization, it starts with `fm2_` or has the form `org-slug/org-id/token-id/token-value`.
-
-<Info>
-**Tokens starting with `fm2_`:** the current `sprite` CLI release can't use them with `sprite auth setup --token` or `sprite proxy --ssh`. Use `fly sprites` from [flyctl](https://fly.io/docs/flyctl/install/) v0.5.20 or later instead. It signs in with your Fly.io account, or reads the token from `SPRITE_TOKEN`:
-
-```bash
-SPRITE_TOKEN="$SPRITES_TOKEN" fly sprites list
-```
+You can generate tokens at [sprites.dev/account](https://sprites.dev/account). Use the token exactly as the dashboard shows it. Depending on your organization, it starts with `fm2_` or has the form `org-slug/org-id/token-id/token-value`. `fly sprites` accepts both.
 
 For SSH, use `fly sprites` as the ProxyCommand:
 
 ```bash
 ssh -o ProxyCommand="fly sprites proxy --ssh -s %h" sprite@my-sprite
 ```
+
+<Info>
+The current standalone `sprite` CLI release can't use tokens starting with `fm2_` with `sprite auth setup --token` or `sprite proxy --ssh`. Use `fly sprites` for those.
 </Info>
 
 ### GitHub Actions Example
 
 ```yaml
-- name: Install Sprites CLI
-  run: |
-    curl -fsSL https://sprites.dev/install.sh | bash
-    echo "$HOME/.local/bin" >> $GITHUB_PATH
-
-- name: Setup Sprites auth
-  run: sprite auth setup --token "$SPRITES_TOKEN"
-  env:
-    SPRITES_TOKEN: ${{ secrets.SPRITES_TOKEN }}
+- name: Install flyctl
+  uses: superfly/flyctl-actions/setup-flyctl@master
 
 - name: Use Sprites
-  run: sprite list
+  run: fly sprites list
+  env:
+    SPRITE_TOKEN: ${{ secrets.SPRITES_TOKEN }}
 ```
 
 ### Environment Variables
