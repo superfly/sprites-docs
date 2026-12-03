@@ -177,7 +177,7 @@ fly sprites list
 You can generate tokens at [sprites.dev/account](https://sprites.dev/account). Use the token exactly as the dashboard shows it. Depending on your organization, it starts with `fm2_` or has the form `org-slug/org-id/token-id/token-value`. `fly sprites` accepts both.
 
 <Info>
-The current standalone `sprite` CLI release can't set up tokens starting with `fm2_` with `sprite auth setup --token`. Use `fly sprites` instead.
+`sprite` CLI releases before 2026-12-02 can't set up tokens starting with `fm2_` with `sprite auth setup --token`. Run `sprite upgrade`, or use `fly sprites` (flyctl v0.5.20 or later).
 </Info>
 
 ### GitHub Actions Example
