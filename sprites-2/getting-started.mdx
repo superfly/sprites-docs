@@ -106,13 +106,16 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     sprite-env service register http --port 8080 --protocol http -- python3 -m http.server 8080
     ```
 
-    The Sprite's URL is `https://dev-ORGCODE.sprites.app/`. Run `sprite get dev` to see the exact URL. The URL is private, so only your organization can open it: a browser signed in to Fly.io, or a request with your token.
+    The Sprite's URL is `https://dev-ORGCODE.sprites.app/`. Run `sprite get dev` to see the exact URL. The `http` service also answers at its own service URL, `https://http--dev--default--my-org.sprites.app/`. The URL is private, so only your organization can open it: a browser signed in to Fly.io, or a request with your token.
 
     To make it public:
 
     ```bash
     ssh my-org@sprites.dev sprite update dev --public
     ```
+
+    This opens both URLs.
+    {/* Kristin tested 4 Dec: both URLs served the page; after --public both opened in a private window. */}
 
     Every other service you register gets its own URL in the form `https://SERVICE--SPRITE--CLUSTER--ORG.sprites.app/`, and you make each one public separately.
   </Step>
