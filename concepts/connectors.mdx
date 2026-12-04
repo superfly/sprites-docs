@@ -71,7 +71,7 @@ Once the policy grants access, a Sprite calls the connector by hitting the gatew
 https://api.sprites.dev/v1/gateway/<provider>/<connection_id>/<path>
 ```
 
-No `Authorization` header — the gateway identifies the calling Sprite from Fly.io's request signature. Whatever path you append after the connector ID gets forwarded to the provider with the stored credential attached.
+There's no `Authorization` header — the gateway identifies the calling Sprite from its Fly-Src identity. Inside the Sprite, `sprite-env` reads the gateway's address from `SPRITE_CONNECTOR_GATEWAY_URL`, which is set when the Sprite starts. Whatever path you append after the connector ID gets forwarded to the provider with the stored credential attached.
 
 For example, if you set up a GitHub connector and granted access to Sprites with the `github` label:
 
@@ -81,7 +81,7 @@ curl -X POST "https://api.sprites.dev/v1/gateway/github/conn_gh789abc012/repos/a
   -d '{"title": "Flaky test in CI", "body": "Opened from a Sprite"}'
 ```
 
-The connector detail page shows the exact gateway URL for each connector — you don't need to construct it by hand.
+You don't need to construct the URL by hand. The connector detail page shows the exact gateway URL for each connector, and inside the Sprite `sprite-env connectors find <service>` prints it as `gateway_base_url` (see [Using connectors with a coding agent](#using-connectors-with-a-coding-agent)).
 
 ## Endpoint allow- and block-lists
 
@@ -122,9 +122,15 @@ The detail page adds a **Usage** strip at the top showing your spend over the la
 
 ## Using connectors with a coding agent
 
-Every Sprite ships with the **`sprite-api-gateway`** skill pre-installed for Claude Code, Cursor, Codex, and Gemini. When a coding agent running inside a Sprite needs to talk to an external API, the skill kicks in automatically, so you don't have to teach it any of the URLs above.
+A coding agent running inside a Sprite doesn't have to learn any of the URLs above. Every Sprite carries guidance that points the agent at connectors first: the `sprite-api-gateway` skill, copied into each agent's skills directory: `~/.claude/skills/`, `~/.codex/skills/`, `~/.cursor/skills/`, `~/.gemini/skills/`, `~/.copilot/skills/`, `~/.grok/skills/`, `~/.pi/agent/skills/`, `~/.gemini/antigravity-cli/skills/`, and `~/.config/muse/skills/`. It tells the agent that before asking you for an API key, whenever a task names a third-party service, when an upstream API answers `401` or `403`, or when egress denies a host, run
 
-Ask in plain language:
+```bash
+sprite-env connectors find <service or host>
+```
+
+and never ask you to paste a credential into the Sprite.
+
+So you can ask in plain language:
 
 > "Comment 'tests are green, ready to merge' on GitHub PR #42 in acme/website."<br/><br/>
 >
@@ -132,23 +138,58 @@ Ask in plain language:
 >
 > "List my last 10 OpenRouter completions."
 
-The agent discovers what's available by calling the gateway list endpoint:
+### What `find` returns
+
+`find` matches a name, keyword, host, or URL (`github`, `api.github.com`, `https://slack.com/api/chat.postMessage`) against every connector the Sprite can see and prints one `match` with a `next_step` the agent can act on or relay to you:
+
+| `match` | Meaning | What the agent does |
+| --- | --- | --- |
+| `connected` | The connector exists and this Sprite's access policy allows it | Calls `gateway_base_url` with the provider path appended, with no `Authorization` header |
+| `restricted` | The connector exists, but this Sprite's access policy denies it | Relays `manage_url` and `access_reason` so an admin can widen the policy, then waits |
+| `available` | The provider can be connected, and no connection this Sprite can use or see matched better | Relays `setup_url` and runs `find` again once you say setup is done |
+| `unsupported` | The best match is the Fly private-network connector, which only Sprites 2 (beta) supports | Tells you this Sprite can't use it |
+| `none` | Nothing matches | Suggests a Custom API connector, giving you the base URL and the header the credential belongs in |
+
+Host matches win over name matches, and ties go to `connected`, then `restricted`, then `available`. A multi-word query needs quotes: `find "web search"`.
+
+`sprite-env connectors list` prints the raw list, and `sprite-env connectors get <id>` prints one entry.
+
+Every Sprite in the organization can see the `restricted` bucket. Each entry carries `id`, `provider`, `display_name`, `description`, `connection_type`, `access_reason`, `manage_url`, `upstream_host`, `categories`, and `keywords`, never credentials, account names, or gateway URLs, so a denied Sprite can tell you a connector exists without being able to use it.
+
+### Checking from your own machine
+
+The gateway answers for the Sprite that calls it, so these lookups have to run inside a Sprite. To see what one Sprite can reach without opening a shell in it, use `fly sprites connectors` from [flyctl](https://fly.io/docs/flyctl/install/) v0.5.27 or later. It runs `sprite-env connectors` in the Sprite you name:
 
 ```bash
-curl -s https://api.sprites.dev/v1/gateway/list
+fly sprites connectors list -s my-sprite
+fly sprites connectors find github -s my-sprite
 ```
 
-The response tells the agent which providers are connected (with their `gateway_base_url` and `usage_snippet`) and which are available but not yet set up (with a `setup_url` to share with you). The agent picks the right connector, builds the call against the gateway, and never sees a raw token.
+Both print readable tables. Add `--json` to get `sprite-env`'s JSON unchanged, for scripts and agents. `-o` selects the organization, not the output format. There's no `get`, so use `find` with the connector's name.
 
-If the connector exists but is missing scopes the agent needs, the skill points you at a `request_scopes_url` to grant the additional scopes. If no connector exists for the provider, it points you at a `setup_url` to create one.
+### The list endpoint
 
-The practical effect: once an organization admin has set up a GitHub connector and granted access to the right Sprites, anyone using a coding agent inside one of those Sprites can use the integration in natural language, with no API knowledge required.
+Under the hood, `find` reads `GET https://api.sprites.dev/v1/gateway/list`. The response has three buckets:
 
-<Tip>
-**Where the skill lives**
+- **`connections`** — connectors this Sprite may use. Each carries the `gateway_base_url` to call, a `manage_url` for its dashboard page, `upstream_host` (the provider host the gateway forwards to), and a `request_scopes_url` for granting extra scopes.
+- **`restricted`** — connectors that exist in your organization but whose access policy denies this Sprite. Each carries `manage_url`, `access_reason` (why the policy denies this Sprite, for example a missing label), and `upstream_host`. For Custom API and S3 object-store connectors, `upstream_host` is the host your organization configured. There's no gateway URL to call.
+- **`available`** — every provider that can be set up from the dashboard, including ones already connected. Each carries `setup_url`, `auth_kind` (`oauth`, `api_key`, or `managed`), and `upstream_host`. `find` ranks an existing connection above its provider's catalog entry, so an `available` match means nothing usable or visible was found first.
 
-The skill is loaded from `~/.claude/skills/sprite-api-gateway/`, `~/.cursor/skills/sprite-api-gateway/`, `~/.codex/skills/sprite-api-gateway/`, and `~/.gemini/skills/sprite-api-gateway/` inside every Sprite. It's part of the Sprite base image, so there's nothing to install.
-</Tip>
+Entries in all three buckets carry `display_name`, `description`, `categories`, and `keywords`, which is what `find` matches on.
+
+### What `setup_url` does
+
+`setup_url` opens the dashboard's **Add connector** page with the provider pre-selected and the name of the Sprite that asked filled into the Sprite access field, as a name prefix. The admin can edit or clear the prefix before saving.
+
+For a plain create, such as a new API-key connector, saving the form creates the connector with an access policy that allows that Sprite, and any Sprite whose name starts the same way. Other setups apply nothing on create. OAuth providers, managed connectors, S3 object-store connectors, and an API-key update whose saved policy differs all land on the connector's page with the Sprite pre-filled, and the policy is stored only when the admin clicks **Save** there.
+
+The link pre-fills a form that a human submits. It doesn't grant access by itself, and no organization token is ever placed inside the Sprite, so creating connectors and changing policies stays in the dashboard.
+
+The practical effect: once an organization admin has set up a GitHub connector and granted access to the right Sprites, anyone using a coding agent inside one of those Sprites can use the integration in natural language, with no API knowledge required. When the connector isn't there yet, the agent hands you the link that creates it instead of asking for a key.
+
+<Info>
+On [Sprites 2 (beta)](/sprites-2/overview), the guidance ships as `/.fly/AGENTS.md` in every Sprite and as a `sprite` skill in the default image, and `sprite-env connectors find` works the same way. Agents call the `gateway_base_url` it prints for HTTP connectors rather than building the URL themselves, and follow `next_step` for Fly private-network connectors. A Sprites 2 organization starts with no connectors, so set them up again there.
+</Info>
 
 ## Common errors
 
@@ -159,7 +200,7 @@ The connector has no access policy, or the policy doesn't grant access to the ca
 Either the path matches a blocked endpoint, or an allowed-endpoints list is set and this path isn't on it. Check both lists on the connector's detail page.
 
 **`401 unauthorized` from the gateway**
-The request didn't arrive with valid Fly.io identity headers. Gateway calls must originate from inside a running Sprite, not from your laptop or CI.
+The gateway couldn't verify the calling Sprite's identity. Gateway calls must originate from inside a running Sprite, not from your laptop or CI. A `404` with `could not verify sprite identity` means the Sprite or its app isn't indexed or assigned yet.
 
 **OAuth callback returns `failed to exchange authorization code`**
 The authorization code was already used or has expired. Restart the connection from the dashboard.
