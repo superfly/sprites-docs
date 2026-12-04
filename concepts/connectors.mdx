@@ -71,7 +71,7 @@ Once the policy grants access, a Sprite calls the connector by hitting the gatew
 https://api.sprites.dev/v1/gateway/<provider>/<connection_id>/<path>
 ```
 
-There's no `Authorization` header — the gateway identifies the calling Sprite from its Fly-Src identity. If `SPRITE_CONNECTOR_GATEWAY_URL` is set in the Sprite, sprite-env uses that gateway instead. Whatever path you append after the connector ID gets forwarded to the provider with the stored credential attached.
+There's no `Authorization` header — the gateway identifies the calling Sprite from its Fly-Src identity. Inside the Sprite, `sprite-env` reads the gateway's address from `SPRITE_CONNECTOR_GATEWAY_URL`, which is set when the Sprite starts. Whatever path you append after the connector ID gets forwarded to the provider with the stored credential attached.
 
 For example, if you set up a GitHub connector and granted access to Sprites with the `github` label:
 
@@ -147,6 +147,7 @@ So you can ask in plain language:
 | `connected` | The connector exists and this Sprite's access policy allows it | Calls `gateway_base_url` with the provider path appended, with no `Authorization` header |
 | `restricted` | The connector exists, but this Sprite's access policy denies it | Relays `manage_url` and `access_reason` so an admin can widen the policy, then waits |
 | `available` | The provider can be connected, and no connection this Sprite can use or see matched better | Relays `setup_url` and runs `find` again once you say setup is done |
+| `unsupported` | The best match is the Fly private-network connector, which only Sprites 2 (beta) supports | Tells you this Sprite can't use it |
 | `none` | Nothing matches | Suggests a Custom API connector, giving you the base URL and the header the credential belongs in |
 
 Host matches win over name matches, and ties go to `connected`, then `restricted`, then `available`. A multi-word query needs quotes: `find "web search"`.
@@ -154,6 +155,17 @@ Host matches win over name matches, and ties go to `connected`, then `restricted
 `sprite-env connectors list` prints the raw list, and `sprite-env connectors get <id>` prints one entry.
 
 Every Sprite in the organization can see the `restricted` bucket. Each entry carries `id`, `provider`, `display_name`, `description`, `connection_type`, `access_reason`, `manage_url`, `upstream_host`, `categories`, and `keywords`, never credentials, account names, or gateway URLs, so a denied Sprite can tell you a connector exists without being able to use it.
+
+### Checking from your own machine
+
+The gateway answers for the Sprite that calls it, so these lookups have to run inside a Sprite. To see what one Sprite can reach without opening a shell in it, use `fly sprites connectors` from [flyctl](https://fly.io/docs/flyctl/install/) v0.5.27 or later. It runs `sprite-env connectors` in the Sprite you name:
+
+```bash
+fly sprites connectors list -s my-sprite
+fly sprites connectors find github -s my-sprite
+```
+
+Both print readable tables. Add `--json` to get `sprite-env`'s JSON unchanged, for scripts and agents. `-o` selects the organization, not the output format. There's no `get`, so use `find` with the connector's name.
 
 ### The list endpoint
 
@@ -176,7 +188,7 @@ The link pre-fills a form that a human submits. It doesn't grant access by itsel
 The practical effect: once an organization admin has set up a GitHub connector and granted access to the right Sprites, anyone using a coding agent inside one of those Sprites can use the integration in natural language, with no API knowledge required. When the connector isn't there yet, the agent hands you the link that creates it instead of asking for a key.
 
 <Info>
-On Sprites 2 (beta), the guidance ships as a `sprite` skill and `/.fly/AGENTS.md`, and `sprite-env connectors find` works the same way. Agents call the `gateway_base_url` it prints rather than building the URL themselves.
+On [Sprites 2 (beta)](/sprites-2/overview), the guidance ships as `/.fly/AGENTS.md` in every Sprite and as a `sprite` skill in the default image, and `sprite-env connectors find` works the same way. Agents call the `gateway_base_url` it prints for HTTP connectors rather than building the URL themselves, and follow `next_step` for Fly private-network connectors. A Sprites 2 organization starts with no connectors, so set them up again there.
 </Info>
 
 ## Common errors
