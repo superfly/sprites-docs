@@ -74,7 +74,10 @@ curl -sS "https://api.sprites.dev/v1/sprites" \
 | Suspend (saving memory) | Sprites with 16 GB of memory or less |
 | Token lifetime | 365 days at most |
 | Connector request body | 32 MB |
+| Sprite URL requests | 100 MB request body, 5 GiB response, 100 seconds to the first byte |
 | Region | Virginia (`iad`) only |
+
+{/* Sprite URL limits: Chris's 4 Dec release notes, sprites-api#2280 (match Cloudflare). */}
 
 Forks stay within the organization that owns the checkpoint.
 
