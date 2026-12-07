@@ -71,7 +71,7 @@ Once the policy grants access, a Sprite calls the connector by hitting the gatew
 https://api.sprites.dev/v1/gateway/<provider>/<connection_id>/<path>
 ```
 
-There's no `Authorization` header — the gateway identifies the calling Sprite from its Fly-Src identity. Inside the Sprite, `sprite-env` reads the gateway's address from `SPRITE_CONNECTOR_GATEWAY_URL`, which is set when the Sprite starts. Whatever path you append after the connector ID gets forwarded to the provider with the stored credential attached.
+There's no `Authorization` header. The gateway identifies the calling Sprite from its Fly-Src identity. Whatever path you append after the connector ID gets forwarded to the provider with the stored credential attached.
 
 For example, if you set up a GitHub connector and granted access to Sprites with the `github` label:
 
@@ -154,6 +154,8 @@ Host matches win over name matches, and ties go to `connected`, then `restricted
 
 `sprite-env connectors list` prints the raw list, and `sprite-env connectors get <id>` prints one entry.
 
+`sprite-env` reads the gateway's address from `SPRITE_CONNECTOR_GATEWAY_URL`, which is set when the Sprite starts.
+
 Every Sprite in the organization can see the `restricted` bucket. Each entry carries `id`, `provider`, `display_name`, `description`, `connection_type`, `access_reason`, `manage_url`, `upstream_host`, `categories`, and `keywords`, never credentials, account names, or gateway URLs, so a denied Sprite can tell you a connector exists without being able to use it.
 
 ### Checking from your own machine
@@ -171,9 +173,9 @@ Both print readable tables. Add `--json` to get `sprite-env`'s JSON unchanged, f
 
 Under the hood, `find` reads `GET https://api.sprites.dev/v1/gateway/list`. The response has three buckets:
 
-- **`connections`** — connectors this Sprite may use. Each carries the `gateway_base_url` to call, a `manage_url` for its dashboard page, `upstream_host` (the provider host the gateway forwards to), and a `request_scopes_url` for granting extra scopes.
-- **`restricted`** — connectors that exist in your organization but whose access policy denies this Sprite. Each carries `manage_url`, `access_reason` (why the policy denies this Sprite, for example a missing label), and `upstream_host`. For Custom API and S3 object-store connectors, `upstream_host` is the host your organization configured. There's no gateway URL to call.
-- **`available`** — every provider that can be set up from the dashboard, including ones already connected. Each carries `setup_url`, `auth_kind` (`oauth`, `api_key`, or `managed`), and `upstream_host`. `find` ranks an existing connection above its provider's catalog entry, so an `available` match means nothing usable or visible was found first.
+- **`connections`**. Connectors this Sprite may use. Each carries the `gateway_base_url` to call, a `manage_url` for its dashboard page, `upstream_host` (the provider host the gateway forwards to), and a `request_scopes_url` for granting extra scopes.
+- **`restricted`**. Connectors that exist in your organization but whose access policy denies this Sprite. Each carries `manage_url`, `access_reason` (why the policy denies this Sprite, for example a missing label), and `upstream_host`. For Custom API and S3 object-store connectors, `upstream_host` is the host your organization configured. There's no gateway URL to call.
+- **`available`**. Every provider that can be set up from the dashboard, including ones already connected. Each carries `setup_url`, `auth_kind` (`oauth`, `api_key`, or `managed`), and `upstream_host`. `find` ranks an existing connection above its provider's catalog entry, so an `available` match means nothing usable or visible was found first.
 
 Entries in all three buckets carry `display_name`, `description`, `categories`, and `keywords`, which is what `find` matches on.
 
