@@ -79,7 +79,7 @@ A new automation wakes the Sprite unless you give it another action, and it's en
 
 The schedule matches 9:00 in `timezone`, but times in responses are always UTC. `next_runs` lists the next five.
 
-After waking, the Sprite follows its normal idle rules and goes back to sleep when nothing is using it. To keep it awake for a set time, add a timeout in seconds to the action. This keeps it awake for an hour, then puts it to sleep:
+After waking, the Sprite follows its normal idle rules and goes back to sleep when nothing is using it. To keep it awake for a set time, add a timeout in seconds to the action. The window starts once the Sprite is ready. When it ends, the Sprite goes to sleep even if someone is still using it. This keeps it awake for an hour, then puts it to sleep:
 
 ```json
 {"type":"wake","timeout":3600}
@@ -216,7 +216,7 @@ These fields describe the latest run, scheduled or manual:
 
 A command that exits with a non-zero code sets `last_exit_code`, not `last_error`. A field that hasn't happened yet is left out or `null`.
 
-Only one automation action runs on a Sprite at a time. If another automation is still running, a request to run one now gets a `409` with the code `automation_running`.
+Only one automation action runs on a Sprite at a time. If another automation is still running, or a timed wake is still open, a request to run one now gets a `409` with the code `automation_running`.
 
 ## List automations
 
@@ -290,6 +290,15 @@ curl -sS -X DELETE "$API/sprites/dev/automations/morning" -H "$AUTH" -H "$BETA"
 ```
 
 The API responds with `204` and no body.
+
+Pausing, changing or deleting an automation doesn't cancel a run that has already started. That run finishes on its own terms.
+
+## Checkpoints, restores and forks
+
+Checkpoints save a Sprite's automations along with its other settings: names, schedules, actions and whether each one is paused.
+
+- **Restoring a checkpoint replaces the Sprite's automations** with the ones saved in it. Automations added after the checkpoint are removed, and schedules continue from the current time. A run that was interrupted isn't replayed.
+- **A fork gets the checkpoint's automations**, with new IDs and no run history. Enabled automations start running once the fork is ready, so a fork of a Sprite with a nightly job runs that job too. Pause or delete them in the fork if you don't want that.
 
 ## Cron schedules
 
