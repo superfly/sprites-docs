@@ -1,0 +1,166 @@
+---
+title: "Connect your Fly private network"
+sidebarTitle: "Fly private network"
+description: "Let Sprites 2 Sprites reach apps and Managed Postgres on your Fly.io organization's private network, choose which Sprites get access, and limit what they can reach."
+---
+
+<Warning>
+This page applies only to Sprites 2, which is in public beta. Features and limits can change before general availability.
+</Warning>
+
+A Fly network connection lets your Sprites reach services on your Fly.io organization's private network (6PN) by name, the same way your Fly Machines do: `my-app.internal`, `my-app.flycast`, and Managed Postgres hosts under `flympg.net`. Nothing runs inside the Sprite to make this work. There's no WireGuard config and no Fly token on the Sprite.
+
+How it works:
+
+- **Sprites hold no secrets.** Sprites keeps the Fly token and the WireGuard key on its own side. Neither reaches a Sprite or the machine it runs on.
+- **Connections go one way.** A Sprite can open connections into your Fly network. Nothing on your Fly network can open a connection to a Sprite.
+- **Only the Sprites you choose get access.** A Sprite that doesn't match the connection's access policy can't reach your network at all.
+- **Changes apply right away**, to running Sprites too.
+
+## Before you start
+
+You need:
+
+- **A Sprites 2 organization that is also your Fly organization.** Sprites checks that the Fly token belongs to the same organization as your Sprites token and refuses the connection otherwise.
+- **An organization token for Sprites** from an admin of the organization.
+- **A Fly token for the same organization**, which Sprites uses to add a WireGuard peer to your network:
+
+```bash
+fly tokens create org <your-fly-org-slug>
+```
+
+<Note>
+If you joined the beta with **Try the beta**, your Sprites 2 organization is a new Fly organization, separate from your existing one. Its private network is that new organization's network, so your existing apps aren't on it.
+</Note>
+{/* fly_network.ex verify_org: Fly org internalNumericId must equal the Sprites org id. "Try the beta" creates a new org (sprites-2/overview.mdx). Recheck this note if the same-org (in-place) option ships to everyone. */}
+
+The examples below use these variables:
+
+```bash
+API=https://api.sprites.dev/v1
+AUTH="Authorization: Bearer $SPRITES_TOKEN"
+FLY_TOKEN=$(fly tokens create org <your-fly-org-slug>)
+```
+
+## Connect
+
+A connection has two parts:
+
+- **`access_policy`** decides **which Sprites** can use the connection.
+- **`destinations`** decides **what they can reach**. Leave it out to allow everything on your network.
+
+To give every Sprite in your organization access to your whole private network:
+
+```bash
+curl -sS -X POST "$API/oauth/connections/fly" -H "$AUTH" -H 'Content-Type: application/json' \
+  -d "$(jq -n --arg t "$FLY_TOKEN" '{token: $t, access_policy: {allow_all: true}}')"
+```
+
+Your organization can have only one Fly network connection. If you post again, the new token, policy and destinations replace the old ones.
+
+## Choose which Sprites get access
+
+No Sprite has access until the policy grants it. Set one of these:
+
+| Field | Grants access to |
+|---|---|
+| `allow_all: true` | Every Sprite in the organization |
+| `sprite_labels: ["fly", "prod"]` | Sprites that have **all** of the listed labels |
+| `name_prefix: "worker-"` | Sprites whose names start with the prefix |
+
+If you set both `sprite_labels` and `name_prefix`, a Sprite has to match both.
+
+For example, to grant access only to Sprites labeled both `fly` and `prod`:
+
+```bash
+curl -sS -X POST "$API/oauth/connections/fly" -H "$AUTH" -H 'Content-Type: application/json' \
+  -d "$(jq -n --arg t "$FLY_TOKEN" '{token: $t, access_policy: {sprite_labels: ["fly", "prod"]}}')"
+```
+
+Then label the Sprites that should have access:
+
+```bash
+curl -sS -X PUT "$API/sprites/my-worker" -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"add_labels": ["fly", "prod"]}'
+```
+
+If a Sprite's labels or name change and it no longer matches, its open connections to your network close within about a minute.
+
+## Limit what Sprites can reach
+
+`destinations` is a list of hosts, each with optional ports. A Sprite can connect only to a host and port that some entry allows.
+
+```bash
+curl -sS -X POST "$API/oauth/connections/fly" -H "$AUTH" -H 'Content-Type: application/json' \
+  -d "$(jq -n --arg t "$FLY_TOKEN" '{token: $t, access_policy: {allow_all: true},
+        destinations: [{host: "mydb.flycast", ports: [5432]}, {host: "*.internal", ports: [8080]}]}')"
+```
+
+This allows Postgres on `mydb.flycast` and port 8080 on any `.internal` app, and nothing else.
+
+A `host` can be:
+
+- **An exact name**, such as `mydb.flycast` or `my-app.internal`.
+- **A wildcard**: `*.` followed by `internal`, `flycast` or `flympg.net`, or by a name. For example, `*.my-app.internal` matches `iad.my-app.internal`.
+- **`*`**, which matches anything on your network. Only `*` allows literal `fdaa:` addresses, since an address has no name to match against.
+
+Leave out `ports` (or pass an empty list) to allow every port on that host. You can list up to 64 destinations, with up to 32 ports each.
+
+## Use it from a Sprite
+
+Once a Sprite is granted, connect to your private names directly:
+
+```bash
+curl http://my-app.internal:8080/
+psql "postgres://user:password@mydb.flycast:5432/mydb"
+```
+
+Region-specific names such as `iad.my-app.internal`, `.flycast` names and literal `fdaa:` addresses work too.
+
+The connection gives a Sprite a network route, not credentials. Your databases and apps still ask for their own passwords and tokens. That includes Managed Postgres.
+
+Right after you create a connection, the first connections can take several seconds while your Fly network learns the new route. Sprites retries them in that window rather than refusing them.
+{/* peer.ex @settling_seconds 30: about 8 s on staging. */}
+
+## Change or remove the connection
+
+To change which Sprites have access without touching the token, update the access policy. Find the connection's ID with `GET $API/oauth/connections`.
+
+```bash
+curl -sS -X PATCH "$API/oauth/connections/<id>" -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"access_policy": {"sprite_labels": ["fly"]}}'
+```
+
+To replace the Fly token, and optionally the destinations, while keeping the same WireGuard peer, use `PUT`. If you leave out `destinations`, the current ones stay.
+
+```bash
+curl -sS -X PUT "$API/oauth/connections/<id>/fly" -H "$AUTH" -H 'Content-Type: application/json' \
+  -d "$(jq -n --arg t "$FLY_TOKEN" '{token: $t}')"
+```
+
+To disconnect, delete the connection. Sprites removes the WireGuard peer from your Fly organization, and access ends immediately.
+
+```bash
+curl -sS -X DELETE "$API/oauth/connections/<id>" -H "$AUTH"
+```
+
+## Limits
+
+- **TCP only.** UDP doesn't go through.
+- **One connection per organization**, which reaches one network: your organization's default private network. Apps on [custom private networks](https://docs.fly.io/networking/custom-private-networks) aren't reachable, and you can't send different Sprites to different networks.
+- **Up to 256 open connections per Sprite**, shared with that Sprite's connections to other Sprites. A database pool or two fits comfortably.
+- **Idle connections close after 15 minutes** with no traffic in either direction. Clients that keep idle connections, such as database pools, need to reconnect.
+- **Throughput is roughly 55 to 70 MiB/s per organization.**
+{/* Chris McCord's measurement, Discourse 11322 post 4, Dec 7. Not a configured limit. */}
+- **Separate from egress policy.** Your Sprite's egress policy governs connections to the Internet. The Fly network connection is governed only by its access policy and destinations.
+
+## Related documentation
+
+<CardGroup cols={2}>
+  <Card title="Sprites 2 overview" icon="book-open" href="/sprites-2/overview">
+  What's in the beta and how to get access
+</Card>
+  <Card title="Connectors" icon="arrow-up-right" href="/concepts/connectors">
+  Access policies and other connectors
+</Card>
+</CardGroup>
