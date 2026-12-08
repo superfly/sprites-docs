@@ -15,7 +15,7 @@ Sprites 2 is a new version of Sprites, rebuilt on new infrastructure. A Sprite i
 - **Per-service URLs.** Each named service in a Sprite can get its own public or private URL. Sprites handles the port mapping, so you don't need a reverse proxy.
 - **Internal network.** Sprites can reach each other over HTTP and TCP, but only through grants you set up for each service.
 - **Forking.** Checkpoint a Sprite once, then fork that checkpoint into many independent Sprites. A fork copies the disk, not memory or running processes.
-- **Your own container image.** Create a Sprite from any public or private image URL, including images that run systemd, such as NixOS.
+- **Your own container image.** Create a Sprite from any public or private image URL, including images that run systemd, such as NixOS. See [Use your own container image](/sprites-2/getting-started#use-your-own-container-image).
 - **Durable and ephemeral disks.** Keep state on a durable disk that checkpoints and forks, or use an ephemeral disk that resets on every cold start.
 - **Always-on Sprites.** Turn off auto-sleep so a Sprite keeps running until you stop it.
 - **Scheduled automations.** Wake a Sprite or run a command in it on a schedule. A sleeping Sprite wakes for the run and can go back to sleep afterward. See [Automations](/sprites-2/automations).

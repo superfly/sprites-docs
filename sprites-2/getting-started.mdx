@@ -36,7 +36,7 @@ There are two SSH addresses:
 | Address | Connects to |
 |---------|-------------|
 | `my-org@sprites.dev` | The control plane, for commands that manage Sprites |
-| `NAME--CLUSTER--my-org@sprites.dev` | The inside of one Sprite, for a shell, SCP, SFTP or Git |
+| `NAME--default--my-org@sprites.dev` | The inside of one Sprite, for a shell, SCP, SFTP or Git |
 
 **HTTP API.** For apps and scripts, use the JSON API. Set these variables once, and the examples on this page use them:
 
@@ -86,7 +86,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
   </Step>
 
   <Step title="Open a shell">
-    Connect straight to the Sprite. `default` is the name of the cluster the Sprite was created in.
+    Connect straight to the Sprite. The middle part of the address is always `default` for now.
 
     ```bash
     ssh dev--default--my-org@sprites.dev
@@ -117,7 +117,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     This opens both URLs.
     {/* Kristin tested 4 Dec: both URLs served the page; after --public both opened in a private window. */}
 
-    Every other service you register gets its own URL in the form `https://SERVICE--SPRITE--CLUSTER--ORG.sprites.app/`, and you make each one public separately.
+    Every other service you register gets its own URL in the form `https://SERVICE--SPRITE--default--ORG.sprites.app/`, and you make each one public separately.
   </Step>
 
   <Step title="Check its status">
@@ -156,6 +156,88 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     </Warning>
   </Step>
 </Steps>
+
+## Use your own container image
+
+By default, a Sprite starts from the Sprites base image. You can create one from any public or private container image instead, including images that run systemd, such as NixOS.
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite create agent ghcr.io/acme/agent-env:1.4
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"name":"agent","config":{"image_url":"ghcr.io/acme/agent-env:1.4"}}'
+```
+</CodeGroup>
+
+The image needs an explicit tag, such as `:1.4`, or a digest, such as `@sha256:...`. A missing tag or `latest` is refused. The image also needs a `linux/amd64` variant.
+
+The first time an image is used, pulling it can take minutes. Commands run as the image's default user: `sprite` in the base image, root in most others.
+
+The image is fixed when you create the Sprite. To move to a new version of the image, create a new Sprite.
+
+### Private images
+
+For an image in a private registry, pass the registry credentials as `image_auth`: the base64 of `USER:TOKEN` or `USER:PASSWORD`. That's the same `auth` value Docker keeps in `~/.docker/config.json`.
+
+```bash
+IMAGE_AUTH=$(printf '%s:%s' "$REGISTRY_USER" "$REGISTRY_TOKEN" | base64 | tr -d '\n')
+```
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite create agent ghcr.io/acme/agent-env:1.4 --image-auth "$IMAGE_AUTH"
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"name":"agent","config":{"image_url":"ghcr.io/acme/agent-env:1.4","image_auth":"'"$IMAGE_AUTH"'"}}'
+```
+</CodeGroup>
+
+The credentials are used only to pull the image when the Sprite is created, and are never stored. The pulled image stays private to your organization.
+
+### Images that run systemd
+
+To run the image's systemd as the Sprite's init, so that `systemctl` and `journalctl` work, set `init`:
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite create box ghcr.io/acme/systemd-box:1.0 --init systemd
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"name":"box","config":{"image_url":"ghcr.io/acme/systemd-box:1.0","init":"systemd"}}'
+```
+</CodeGroup>
+
+| `init` | What runs |
+|--------|-----------|
+| `auto` (default) | systemd, when the image's command is systemd, such as `/sbin/init`. Otherwise the image's command, as a process. |
+| `systemd` | Always systemd. The start fails with `system_init_failed` if the image doesn't have it. |
+| `none` | Always the image's command, as a process. |
+
+You can change `init` later, with `ssh my-org@sprites.dev sprite update box --init none` or a `PUT` to `$API/sprites/box` with `{"config":{"init":"none"}}`. The change takes effect at the Sprite's next cold start.
+
+### When an image fails
+
+If the image can't be used, the create, or a later start, fails with one of these error codes, and the message says why:
+
+| Code | Meaning |
+|------|---------|
+| `invalid_image_ref` | The image reference isn't valid, has no tag, or uses `latest`. Use an explicit tag or a digest. |
+| `invalid_registry_auth` | `image_auth` is malformed, or the credentials are for a different registry than the image. |
+| `image_auth_failed` | The registry refused access. Check `image_auth`, and create the Sprite again with fresh credentials if they expired. |
+| `image_not_found` | No such image or tag. |
+| `image_unsupported` | The image can't run as a Sprite, for example because it has no `linux/amd64` variant. |
+| `image_pull_size_exceeded` | The image is too large. The message gives its size and the limit. |
+| `image_build_timeout` | Preparing the image took too long. |
+| `image_publish_failed` | The image couldn't be pulled or unpacked. |
+| `max_disk_gb_smaller_than_image` | `max_disk_gb` is smaller than the image. Raise it. |
+| `system_init_failed` | systemd didn't start. The message ends with systemd's last console lines. |
 
 ## Check responses for errors
 

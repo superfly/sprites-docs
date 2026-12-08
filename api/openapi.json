@@ -59,7 +59,7 @@
             }
           },
           "api_key": {
-            "description": "Provider API key. Stored encrypted and never returned by the API.",
+            "description": "Provider API key. For Amazon Bedrock, supply a long-term API key. Stored encrypted and never returned by the API.",
             "example": "sk-or-...",
             "type": "string"
           },
@@ -71,6 +71,11 @@
           "provider": {
             "description": "API-key provider.",
             "example": "openrouter",
+            "type": "string"
+          },
+          "region": {
+            "description": "AWS region for Amazon Bedrock. Defaults to us-west-2 and stays fixed when the key is replaced.",
+            "example": "us-west-2",
             "type": "string"
           }
         },
@@ -2015,6 +2020,13 @@
         ],
         "type": "string"
       },
+      "SpriteBackend": {
+        "enum": [
+          "sprites_1",
+          "sprites_2"
+        ],
+        "type": "string"
+      },
       "SpriteListOrg": {
         "description": "The organization's slug and sprite limits",
         "properties": {
@@ -2170,6 +2182,18 @@
       "SpriteResponse": {
         "description": "Sprite resource",
         "properties": {
+          "backend": {
+            "description": "Which Sprites generation runs the sprite: `sprites_1` or `sprites_2`. Present on `/v1/sprites` list, get, create, and JSON update responses; null only for a backend this API does not name yet.",
+            "example": "sprites_1",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SpriteBackend"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "description": "Creation timestamp (ISO 8601)",
             "example": "2024-01-15T10:30:00Z",
@@ -2629,6 +2653,14 @@
               "null"
             ]
           },
+          "network_egress_bytes": {
+            "description": "Bytes sent by the Sprite over its forwarded IP traffic and platform tunnels, excluding managed storage.",
+            "type": "number"
+          },
+          "network_ingress_bytes": {
+            "description": "Bytes received by the Sprite over its forwarded IP traffic and platform tunnels, excluding managed storage.",
+            "type": "number"
+          },
           "reserved_memory_byte_sec": {
             "description": "Reserved memory usage in byte-seconds: configured GiB converted to bytes while running, or for a Sprite running with dynamic memory the memory its host measures it holding.",
             "example": 3865470566400.0,
@@ -2693,6 +2725,8 @@
           "storage_read_requests",
           "storage_write_requests",
           "storage_delete_requests",
+          "network_ingress_bytes",
+          "network_egress_bytes",
           "storage_ingress_bytes",
           "storage_egress_bytes"
         ],
@@ -3008,12 +3042,12 @@
             }
           },
           {
-            "description": "Provider API key. Stored encrypted and never returned by the API.",
+            "description": "Provider API key. For Amazon Bedrock, supply a long-term API key. Stored encrypted and never returned by the API.",
             "in": "query",
             "name": "api_key",
             "required": false,
             "schema": {
-              "description": "Provider API key. Stored encrypted and never returned by the API.",
+              "description": "Provider API key. For Amazon Bedrock, supply a long-term API key. Stored encrypted and never returned by the API.",
               "example": "sk-or-...",
               "type": "string"
             }
@@ -3026,6 +3060,17 @@
             "schema": {
               "description": "Required for Upstash Redis: immutable HTTPS database REST URL. Not used by fixed-host providers.",
               "example": "https://your-database.upstash.io",
+              "type": "string"
+            }
+          },
+          {
+            "description": "AWS region for Amazon Bedrock. Defaults to us-west-2 and stays fixed when the key is replaced.",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "description": "AWS region for Amazon Bedrock. Defaults to us-west-2 and stays fixed when the key is replaced.",
+              "example": "us-west-2",
               "type": "string"
             }
           },
