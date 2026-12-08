@@ -1,0 +1,208 @@
+---
+title: Internal network
+sidebarTitle: "Internal network"
+description: "Let Sprites reach each other's services only through grants you create for each service. A connection can wake the Sprite it's going to."
+---
+
+{/* Ported from s2docs content/features/internal-network.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+
+By default, Sprites can't reach each other. To let one Sprite use a service on another, you create a service grant: a permission that says "Sprites with these labels may use this named service on Sprites with those labels."
+
+- A grant is for one service, not a whole Sprite. Granting access to a database doesn't open the web server.
+- The platform checks the caller, the destination, the service name and the grant on every connection.
+- No guest IP addresses are exposed. You reach services by name.
+- An incoming connection can wake the destination Sprite, so a database Sprite can sleep between uses.
+
+For example, an app Sprite can use Postgres on another Sprite that sleeps when nobody is using it.
+
+## How grants work
+
+**Services.** A grant targets a named [service](/sprites-2/service-urls) registered on the target Sprite, either HTTP or TCP.
+
+**Labels.** A grant matches Sprites by label, on both sides. `labels_all` matches Sprites that carry every listed label. Label the Sprites you want to connect, then grant access between the labels. A label can be on one Sprite or on a whole pool of Sprites that need the same access.
+
+{/* TODO(verify): grants that name Sprites directly (--source/--target, source_ref/target_ref) need cluster scope, so this page uses label grants only. Confirm `--scope org` is still required on service-grant commands. */}
+
+**Addresses.** Inside a Sprite, granted services have DNS names:
+
+| Kind | Address |
+|------|---------|
+| HTTP | `http://SERVICE--SPRITE.sprite.internal/` |
+| TCP | `SERVICE--SPRITE.sprite.internal:PORT` |
+
+## Connect an app Sprite to Postgres on another Sprite
+
+This example uses two Sprites:
+
+- `storage` runs PostgreSQL as a TCP service named `db`. It has the label `storage`.
+- `app` is the application that needs the database. It has the label `api`.
+
+The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+
+### Create the two Sprites
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite create storage --label storage
+ssh my-org@sprites.dev sprite create app --label api
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"name":"storage","labels":["storage"]}'
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"name":"app","labels":["api"]}'
+```
+</CodeGroup>
+
+### Register Postgres as a TCP service on `storage`
+
+Install PostgreSQL in `storage`. Then, inside `storage`, register it:
+
+```bash
+sprite-env service register db \
+  --port 5432 \
+  --protocol tcp \
+  --description 'PostgreSQL for the app' \
+  --restart always \
+  -- sudo -u postgres /usr/lib/postgresql/18/bin/postgres \
+       -D /var/lib/postgresql/18/main \
+       -c config_file=/etc/postgresql/18/main/postgresql.conf
+```
+
+`--protocol tcp` matters. TCP services carry raw byte streams for databases, caches and queues, with full duplex, half-close and backpressure. Bulk transfers and `COPY` behave like they would on a local network.
+
+### Grant `app` access to `db`
+
+From your machine:
+
+{/* TODO(verify): `description` on POST /v1/service-grants is not in the beta OpenAPI spec */}
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev "service-grant create api-to-db \
+  --scope org \
+  --service db \
+  --source-label api \
+  --target-label storage \
+  --description 'API Sprites use the storage PostgreSQL database'"
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/service-grants" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"id":"api-to-db","service_name":"db","source":{"labels_all":["api"]},
+       "target":{"labels_all":["storage"]},
+       "description":"API Sprites use the storage PostgreSQL database"}'
+```
+</CodeGroup>
+
+This lets any Sprite labeled `api` reach the `db` service on any Sprite labeled `storage`. To limit access to one Sprite, give the label to that Sprite only.
+
+### Connect from `app`
+
+Inside `app`, use the service's internal name and its declared port:
+
+```bash
+psql "host=db--storage.sprite.internal port=5432 user=app dbname=app"
+```
+
+Or in your app's configuration:
+
+```bash
+export DATABASE_URL=postgres://app:secret@db--storage.sprite.internal:5432/app
+```
+
+If `storage` is asleep, the connection wakes it. Once the connection closes and `storage` goes idle, it sleeps again.
+
+<Tip>
+When `storage` wakes from cold, the database needs a moment to start, and the first connection can fail with `FATAL: the database system is starting up`. Configure your client or connection pool to retry. Wakes from warm, and HTTP services, don't have this problem.
+</Tip>
+
+### Confirm what `app` can see
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite discover app
+```
+
+```bash HTTP API
+curl -sS "$API/sprites/app/discovery" -H "$AUTH" -H "$BETA"
+```
+</CodeGroup>
+
+Or inside the Sprite:
+
+```bash
+sprite-env discover
+```
+
+`discover` is the source of truth for what a Sprite may reach. Don't guess routes.
+
+## HTTP services work the same way
+
+Let every Sprite labeled `worker` call the `api` HTTP service on every Sprite labeled `backend`:
+
+{/* TODO(verify): `description` on POST /v1/service-grants is not in the beta OpenAPI spec */}
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev "service-grant create workers-to-api \
+  --scope org \
+  --service api \
+  --source-label worker \
+  --target-label backend \
+  --description 'Workers may call the backend API service'"
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/service-grants" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"id":"workers-to-api","service_name":"api","source":{"labels_all":["worker"]},
+       "target":{"labels_all":["backend"]},
+       "description":"Workers may call the backend API service"}'
+```
+</CodeGroup>
+
+Then, inside a Sprite labeled `worker`, call the service on a Sprite named `backend-1`:
+
+```bash
+curl http://api--backend-1.sprite.internal/
+```
+
+## Manage labels
+
+```bash
+ssh my-org@sprites.dev sprite label add worker job-1 job-2
+ssh my-org@sprites.dev sprite update backend-1 --add-label backend
+```
+
+`sprite label add` adds one label to each Sprite you name. `--add-label` and `--remove-label` change one label and keep the others. `--label` replaces all of a Sprite's labels.
+
+## Manage grants
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev service-grant list --scope org
+ssh my-org@sprites.dev service-grant get db api-to-db --scope org
+ssh my-org@sprites.dev service-grant delete db api-to-db --scope org
+```
+
+```bash HTTP API
+curl -sS "$API/service-grants" -H "$AUTH" -H "$BETA"
+curl -sS "$API/service-grants/db/api-to-db" -H "$AUTH" -H "$BETA"
+curl -sS -X DELETE "$API/service-grants/db/api-to-db" -H "$AUTH" -H "$BETA"
+curl -sS "$API/sprites/storage/service-grants" -H "$AUTH" -H "$BETA"  # grants that match a Sprite
+```
+</CodeGroup>
+
+`get`, `update` and `delete` take the service name and the grant ID together.
+
+## Grant platform capabilities
+
+Besides your own services, a grant can authorize built-in lifecycle capabilities: `sprite.sprite.exec`, `.start`, `.stop`, `.create`, `.checkpoint`, `.restore`, `.fork` and `.destroy`. Use the capability as the service name.
+
+Grant these only when the source Sprite needs that operation.
+
+## Good to know
+
+- Grants aren't stored on a Sprite's disk, so they're never part of a checkpoint, and restoring a checkpoint doesn't change them.
+- A [fork](/sprites-2/forking) gets its source's labels, so it matches the same label grants as its source.
+  {/* TODO(verify): inferred from forks copying labels and grants matching by label. Not tested. */}
+- If a service is still starting when a connection arrives, the connection waits for it to listen, for up to 60 seconds. A TCP connection is closed if the service never comes up.

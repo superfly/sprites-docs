@@ -1,0 +1,184 @@
+---
+title: Forking and templates
+sidebarTitle: "Forking"
+description: "Build an environment once, checkpoint it, and fork it into as many independent Sprites as you need."
+---
+
+{/* Ported from s2docs content/features/forking-and-templates.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+
+A checkpoint saves a Sprite's filesystem and its services at a moment in time. From a checkpoint you can:
+
+- **Restore:** roll the same Sprite back to it.
+- **Fork:** create a new, independent Sprite from it.
+
+Together, these give you templates. Set up an environment once (install packages, clone code, configure services), checkpoint it, then fork it for each new workload, such as one fork per job or one per customer. Forks share unchanged storage with the checkpoint, so they're fast to create, and anything they write afterward is private to them.
+
+## What a checkpoint includes
+
+A checkpoint holds the whole filesystem and the managed service definitions. Everything else belongs to the Sprite, and what happens to it depends on the operation:
+
+| Setting | Restore | Fork |
+|---------|---------|------|
+| Filesystem and services | From the checkpoint | From the checkpoint |
+| Labels | Unchanged | Copied from the source Sprite as it is now |
+| Secrets | Unchanged | Copied from the source Sprite as it is now |
+| CPU, RAM and disk config | Unchanged | Copied from the source Sprite as it is now |
+| URL public and private settings | Unchanged | Not copied: services start private |
+| Network policy | Unchanged | Not copied |
+
+"As it is now" means the source's settings at the time you fork, not at the time of the checkpoint.
+
+A fork also gets the source checkpoint's [automations](/sprites-2/automations), and the ones that were enabled are active in the fork.
+
+Service grants aren't copied, but they match Sprites by label, and a fork gets its source's labels. So a fork can reach, and be reached by, the same services as its source. See [Internal network](/sprites-2/internal-network).
+{/* TODO(verify): inferred from forks copying labels and grants matching by label (the source table said grants are "Not copied"). Not tested. */}
+
+<Note>
+A checkpoint captures the filesystem, not memory. Running processes aren't frozen. Services start fresh after a restore or fork.
+</Note>
+
+## Build and use a template
+
+The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+
+### Create the template Sprite
+
+```bash
+ssh my-org@sprites.dev sprite create template
+```
+
+### Set it up
+
+Do whatever every workload needs. For example:
+
+```bash
+ssh my-org@sprites.dev sprite exec template --timeout-ms 600000 \
+  'git clone https://github.com/acme/agent.git /home/sprite/agent && cd /home/sprite/agent && npm ci'
+```
+
+Register any services the workloads should run. Inside the Sprite:
+
+```bash
+sprite-env service register http --port 8080 --restart always \
+  -- /bin/sh -lc 'cd /home/sprite/agent && npm start'
+```
+
+### Checkpoint it
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev checkpoint template v1
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites/template/checkpoint" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"id":"v1","comment":"agent deps installed"}'
+```
+</CodeGroup>
+
+Over HTTP, if you leave out the ID, checkpoints are named `v1`, `v2` and so on. Over SSH, the ID is required. IDs can't be reused.
+
+### Fork it
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev fork template v1 job-001
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"id":"v1","new_sprite_name":"job-001"}'
+```
+</CodeGroup>
+
+`job-001` is a full, independent Sprite with its own copy of the filesystem, the checkpoint's services, and the template's current config, labels and secrets. A new fork starts out stopped and wakes on first use. The stream ends with a `fork` event containing the new Sprite. If you don't give a name, the fork is called `template-fork-RANDOM`.
+
+### Fork many at once
+
+A loop creates a fleet:
+
+```bash
+for i in $(seq -f '%03g' 1 50); do
+  curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$BETA" -H "$JSON" \
+    -d "{\"id\":\"v1\",\"new_sprite_name\":\"job-$i\"}" | tail -n1
+done
+```
+
+<Tip>
+If a fork fails with `fork_source_busy` (409), retry it. For `429` rate limits, wait briefly and retry.
+</Tip>
+
+### Update the template
+
+When your dependencies change, update the template Sprite and take a new checkpoint, such as `v2`. New forks use `v2`. Existing forks are unaffected.
+
+## Restore a Sprite
+
+Checkpoint before anything risky, such as migrations, upgrades or destructive changes, and roll back if it goes wrong:
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev checkpoint dev before-upgrade
+# ... do the risky thing ...
+ssh my-org@sprites.dev restore dev before-upgrade
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites/dev/checkpoint" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"id":"before-upgrade"}'
+curl -sS -X POST "$API/sprites/dev/restore" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"id":"before-upgrade"}'
+```
+</CodeGroup>
+
+<Warning>
+Restore replaces the Sprite's filesystem and services and restarts it. Anything written since the checkpoint is gone.
+</Warning>
+
+Inside a Sprite, you can take a checkpoint yourself:
+
+```bash
+sprite-env checkpoints create --comment "deps installed"
+```
+
+## Manage checkpoints
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev checkpoint list dev
+ssh my-org@sprites.dev checkpoint delete dev before-upgrade
+```
+
+```bash HTTP API
+curl -sS "$API/sprites/dev/checkpoints" -H "$AUTH" -H "$BETA"
+curl -sS "$API/sprites/dev/checkpoints/before-upgrade" -H "$AUTH" -H "$BETA"
+curl -sS -X DELETE "$API/sprites/dev/checkpoints/before-upgrade" -H "$AUTH" -H "$BETA"
+```
+</CodeGroup>
+
+## Disposable forks
+
+Add `--ephemeral-disk` to get a fork whose disk resets to the checkpoint on every cold start. Use it for scratch work you want to throw away and rerun from a clean state:
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev fork template v1 scratch --ephemeral-disk
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"id":"v1","new_sprite_name":"scratch","ephemeral_disk":true}'
+```
+</CodeGroup>
+
+See [Disks](/sprites-2/disks) for details.
+
+## Limits
+
+- Checkpoint, restore and fork: 30 each per minute for each Sprite.
+- Each Sprite keeps its last 100 checkpoints.
+- A checkpoint can have 10,000 live forks, or 100 if its Sprite is itself a fork. Deleting forks frees their slots.
+- Fork chains can go 8 levels deep.
+- Sprites with an ephemeral disk can't be checkpointed, restored or forked.
+
+See [Limits during the beta](/sprites-2/overview#limits-during-the-beta) for the rest.

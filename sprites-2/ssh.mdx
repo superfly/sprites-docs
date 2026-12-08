@@ -1,0 +1,190 @@
+---
+title: SSH access
+sidebarTitle: "SSH"
+description: "Use shells, SCP, SFTP, rsync, port forwarding and git push with a Sprite, using the SSH tools you already have."
+---
+
+{/* Ported from s2docs content/features/ssh-access.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+
+Every Sprite accepts SSH connections. Anything that works over SSH works with a Sprite: interactive shells, `scp`, `sftp`, `rsync`, port forwarding and `git push`. You don't need a special client.
+
+## The two SSH addresses
+
+| Address | Use it for |
+|---------|------------|
+| `my-org@sprites.dev` | The control plane, for managing Sprites (`sprite create`, `checkpoint` and so on) |
+| `NAME--default--my-org@sprites.dev` | The inside of one Sprite, for a shell or file transfer |
+
+The direct address joins the Sprite's name, `default` and your organization slug with double dashes. The middle part is always `default` for now. For a Sprite named `dev`:
+
+```text
+dev--default--my-org@sprites.dev
+```
+
+<Tip>
+Add a host alias to `~/.ssh/config` to save typing:
+
+```text
+Host dev
+  HostName sprites.dev
+  User dev--default--my-org
+```
+
+Then `ssh dev`, `scp file dev:/tmp/` and `git remote add sprites dev:/home/sprite/app` all work.
+</Tip>
+
+## Get a shell
+
+Make sure the Sprite exists:
+
+```bash
+ssh my-org@sprites.dev sprite create dev
+```
+
+Connect:
+
+```bash
+ssh dev--default--my-org@sprites.dev
+```
+
+You're now in a shell inside the Sprite. If it was asleep, connecting wakes it, and the open session keeps it awake until you log out.
+
+To run a single command instead:
+
+```bash
+ssh dev--default--my-org@sprites.dev 'uname -a'
+```
+
+## Copy files
+
+### SCP
+
+```bash
+# Upload a file
+scp ./app.tar dev--default--my-org@sprites.dev:/tmp/app.tar
+
+# Upload a directory
+scp -r ./src dev--default--my-org@sprites.dev:/home/sprite/src
+
+# Download a file
+scp dev--default--my-org@sprites.dev:/home/sprite/output.log ./
+```
+
+### SFTP
+
+```bash
+sftp dev--default--my-org@sprites.dev
+```
+
+### rsync
+
+`rsync` runs over SSH too. The default base image already includes `rsync`. With a [custom image](/sprites-2/custom-images), install it in the Sprite as well as locally:
+
+```bash
+rsync -avz ./site/ dev--default--my-org@sprites.dev:/home/sprite/site/
+```
+
+### Without SSH
+
+If you're working from a program, the HTTP API can write a file. The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+
+```bash
+curl -sS -X PUT "$API/sprites/dev/fs/write?path=/tmp/app.tar" -H "$AUTH" -H "$BETA" \
+  -H "Content-Type: application/octet-stream" --data-binary @app.tar
+```
+
+<Note>
+The hard limit is 16 MiB, but in practice files over about 4 MiB hit the per-Sprite rate limit and fail with `429 rate_limited`. A failed upload also uses up that minute's budget, so even small writes can get `429` for about a minute afterward. Use `scp` or `rsync` for anything larger than a few MiB.
+</Note>
+
+There's no read endpoint. Use `scp`, `sftp`, or exec with `cat` or `base64` to get files out.
+
+## Deploy with git push
+
+Add a directory inside the Sprite as a Git remote and push. There's nothing to set up first.
+
+Add the remote:
+
+```bash
+git remote add sprites dev--default--my-org@sprites.dev:/home/sprite/app
+```
+
+Push:
+
+```bash
+git push sprites main
+```
+
+The first push creates the repository. Every push checks the pushed branch out into `/home/sprite/app` (`main` when you push `main`), so the code is ready to run.
+
+`/home/sprite/app` holds plain files, not a Git working copy, so `git status` there reports "not a git repository". Sprites keeps the repository itself elsewhere. If you want to run Git commands inside the Sprite, use a bare repository instead.
+
+<Note>
+The Sprite's image needs `git` installed. The default base image has it.
+</Note>
+
+### Use a bare repository
+
+Use a path ending in `.git`. Git uses it as is and checks nothing out. Create it first, because pushing to a `.git` path that doesn't exist fails:
+
+```bash
+ssh dev--default--my-org@sprites.dev 'git init --bare /home/sprite/app.git'
+git remote add sprites dev--default--my-org@sprites.dev:/home/sprite/app.git
+```
+
+## Port forwarding
+
+Reach a service running inside the Sprite as if it were on your laptop. This forwards your local port 8080 to port 3000 inside `dev`:
+
+```bash
+ssh -N -L 8080:127.0.0.1:3000 dev--default--my-org@sprites.dev
+```
+
+Now open `http://localhost:8080`. This uses your SSH key, so there's no API token involved.
+
+<Note>
+The target must be exactly `127.0.0.1`. `localhost`, other addresses and remote (`-R`) forwarding are refused.
+</Note>
+
+## Run commands from scripts
+
+For automation, the control plane's `sprite exec` is often a better fit than a direct shell, because it returns structured output:
+
+```bash
+ssh my-org@sprites.dev sprite exec dev 'cd /home/sprite && ls -la'
+```
+
+- The command runs as `/bin/sh -lc` in the user's home directory.
+- It's killed after 30 seconds unless you pass `--timeout-ms` (up to 600000, which is 10 minutes) before the command:
+
+  ```bash
+  ssh my-org@sprites.dev sprite exec dev --timeout-ms 300000 'npm test'
+  ```
+
+- Output is NDJSON: an `exec_status` event, then `stdout` and `stderr` events, then a final `exec` event with `exit_status`.
+- `--no-stream` leaves out the `stdout` and `stderr` events and prints only `exec_status` and the final `exec` event.
+- If the command times out, the output ends with `{"type":"error","error":{"code":"exec_timeout",...}}`, and the SSH exit status is still 0.
+- A zero SSH exit status means the exec ran. Check `exit_status` in the final event to see whether your command succeeded:
+
+  ```bash
+  ssh -T my-org@sprites.dev sprite exec dev --no-stream 'test -f /home/sprite/app/package.json' \
+    | tail -n1 | jq '.exit_status'
+  ```
+
+As a rule of thumb, use `sprite exec` for bounded automation, and direct SSH for interactive shells, file transfer and Git.
+
+## Manage SSH keys
+
+List and revoke the SSH keys registered with your organization:
+
+```bash
+ssh my-org@sprites.dev ssh-key list
+ssh my-org@sprites.dev ssh-key revoke FINGERPRINT
+```
+
+## View logs
+
+```bash
+ssh my-org@sprites.dev logs dev --no-follow       # everything so far
+ssh my-org@sprites.dev logs dev --service web     # follow one service
+```

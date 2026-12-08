@@ -1,0 +1,142 @@
+---
+title: Keep a Sprite always on
+sidebarTitle: "Always-on Sprites"
+description: "Turn off auto-sleep so a Sprite keeps running until you stop it, for queue consumers, long-running agents and other continuous work."
+---
+
+{/* Ported from s2docs content/features/always-on-compute.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+
+Normally a Sprite [goes to sleep when it's idle](/sprites-2/sleep-and-wake). For continuous workloads, such as a queue consumer, a long-running agent or a bot that holds a connection open, you can turn that off. An always-on Sprite keeps running until you stop it.
+
+<Warning>
+An always-on Sprite is running, and billed as running, the whole time. Use it only when you need continuous compute. See [Pricing](/sprites-2/overview#pricing).
+</Warning>
+
+## Choose the right option
+
+| You need | Use |
+|----------|-----|
+| A Sprite that never sleeps | `auto_idle: false` (this page) |
+| A Sprite that sleeps, but after longer than 30 seconds | A longer [idle timeout](#use-a-longer-idle-timeout-instead), up to 24 hours |
+| A Sprite that stays up for the next hour or so | A [keep-awake lease](#keep-a-sprite-awake-for-a-while) |
+| A Sprite that runs at certain times | [Automations](/sprites-2/automations) |
+| A web app that's permanently up | [A Fly.io app](#production-web-apps) |
+
+## Create an always-on Sprite
+
+The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+
+<Steps>
+  <Step title="Create it with auto-idle off">
+    <CodeGroup>
+    ```bash SSH
+    ssh my-org@sprites.dev sprite create agent --no-auto-idle
+    ```
+
+    ```bash HTTP API
+    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+      -d '{"name":"agent","config":{"auto_idle":false}}'
+    ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Run your workload as a service">
+    Register it as a [service](/sprites-2/service-urls) so it's supervised and restarted if it crashes. Run this inside the Sprite:
+
+    ```bash
+    sprite-env service register consumer --restart always \
+      -- /bin/sh -lc 'cd /home/sprite/app && ./consume'
+    ```
+  </Step>
+
+  <Step title="Check the idle policy">
+    <CodeGroup>
+    ```bash SSH
+    ssh my-org@sprites.dev sprite keep-awake agent
+    ```
+
+    ```bash HTTP API
+    curl -sS "$API/sprites/agent/keep-awake" -H "$AUTH" -H "$BETA"
+    ```
+    </CodeGroup>
+
+    The response includes `auto_idle` and `idle_timeout_ms`.
+  </Step>
+
+  <Step title="Stop it when you're done">
+    <CodeGroup>
+    ```bash SSH
+    ssh my-org@sprites.dev sprite stop agent
+    ```
+
+    ```bash HTTP API
+    curl -sS -X POST "$API/sprites/agent/stop" -H "$AUTH" -H "$BETA"
+    ```
+    </CodeGroup>
+  </Step>
+</Steps>
+
+## Make an existing Sprite always on
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite update api --no-auto-idle
+```
+
+```bash HTTP API
+curl -sS -X PUT "$API/sprites/api" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"config":{"auto_idle":false}}'
+```
+</CodeGroup>
+
+To turn auto-sleep back on:
+
+```bash
+ssh my-org@sprites.dev sprite update api --auto-idle
+```
+
+<Warning>
+Idle settings take effect at the Sprite's next cold start. A Sprite that's running or warm keeps its old policy until then. If you turn auto-sleep back on, the Sprite keeps running, and billing, until its next cold start. To apply a change now, cold-stop the Sprite and start it again:
+
+```bash
+ssh my-org@sprites.dev sprite stop api --cold
+ssh my-org@sprites.dev sprite start api
+```
+</Warning>
+
+## Use a longer idle timeout instead
+
+If you want a Sprite to stay up longer between bursts of activity, raise its idle timeout instead. It can be from 10 seconds to 24 hours:
+
+```bash
+ssh my-org@sprites.dev sprite update api --idle-timeout-ms 3600000   # 1 hour
+```
+
+## Keep a Sprite awake for a while
+
+A keep-awake lease holds a Sprite awake for up to an hour, and wakes it if it's stopped. Renew it to keep going:
+
+```bash
+ssh my-org@sprites.dev sprite keep-awake api --for 1h
+```
+
+Inside the Sprite:
+
+```bash
+sprite-env keep-awake --for 15m
+```
+
+See [Hold a Sprite awake for a while](/sprites-2/sleep-and-wake#hold-a-sprite-awake-for-a-while) for details.
+
+## Production web apps
+
+A Sprite is a development environment, and its URL serves whatever is running in it at the moment. For a web app that must always be up, restart on failure and have its own `APP.fly.dev` address, deploy it as a Fly.io app. You can do this from inside the Sprite:
+
+```bash
+# Inside the Sprite, in your app's directory
+fly auth login
+fly launch --no-deploy --name my-app
+fly deploy
+```
+
+The deployed app runs independently of the Sprite.
