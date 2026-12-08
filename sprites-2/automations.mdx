@@ -1,0 +1,350 @@
+---
+title: Automations
+sidebarTitle: "Automations"
+description: "Wake a Sprites 2 Sprite or run a command in it on a cron schedule, in any time zone. A sleeping Sprite wakes for the run and can go back to sleep afterward."
+---
+
+<Warning>
+Sprites 2 is in public beta. This page applies only to Sprites 2. Automations aren't available in Sprites 1.
+</Warning>
+
+An automation runs on a cron schedule and does one thing when it's due: it wakes the Sprite, or it runs a command in it. The Sprite doesn't have to be awake. If it's asleep when an automation is due, it wakes up for the run, and an automation that runs a command can put it back to sleep when the command finishes.
+
+Use automations for work that should happen on a clock: a nightly backup, a morning report, a sync job, or warming a Sprite before people start using it.
+
+Each Sprite has its own automations, and each automation has a name, a schedule and one action.
+
+## Before you begin
+
+The examples use the HTTP API. Set these variables once, the same way as in [Get started with Sprites 2](/sprites-2/getting-started):
+
+```bash
+export SPRITES_TOKEN=...   # your organization token
+API=https://api.sprites.dev/v1
+AUTH="Authorization: Bearer $SPRITES_TOKEN"
+BETA="Sprites-Api-Beta: 2026-12-01"
+JSON="Content-Type: application/json"
+```
+
+The examples use a Sprite named `dev`.
+
+### Tokens
+
+Use your organization token, or another token with full access to the Sprite. An exec automation's command is returned whole when you read it, and commands can carry secrets, so reading automations needs the same access as changing them.
+
+A scoped token works if it allows the `automations` action on the Sprite. To create, change or run automations, it also needs `start`, `stop` and `exec`. A token without them gets a `403`:
+
+```json
+{"error":"token does not allow this request: sprite_action_not_allowed (:automations)"}
+```
+
+## Wake a Sprite on a schedule
+
+Create an automation with `PUT` to its name. This one wakes `dev` at 9:00 every weekday, New York time:
+
+```bash
+curl -sS -X PUT "$API/sprites/dev/automations/morning" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"when":{"type":"cron","expression":"0 9 * * MON-FRI","timezone":"America/New_York"}}'
+```
+
+A new automation wakes the Sprite unless you give it another action, and it's enabled straight away. The response shows when it runs next:
+
+```json
+{
+  "data": {
+    "action": {
+      "type": "wake"
+    },
+    "created_at": "2026-12-04T21:45:15Z",
+    "enabled": true,
+    "id": "fo7xkbbOv4b_zz9JqSzPSw",
+    "name": "morning",
+    "next_run_at": "2026-12-07T14:00:00Z",
+    "next_runs": [
+      "2026-12-07T14:00:00Z",
+      "2026-12-08T14:00:00Z",
+      "2026-12-09T14:00:00Z",
+      "2026-12-10T14:00:00Z",
+      "2026-12-11T14:00:00Z"
+    ],
+    "updated_at": "2026-12-04T21:45:15Z",
+    "when": {
+      "expression": "0 9 * * MON-FRI",
+      "timezone": "America/New_York",
+      "type": "cron"
+    }
+  }
+}
+```
+
+The schedule matches 9:00 in `timezone`, but times in responses are always UTC. `next_runs` lists the next five.
+
+After waking, the Sprite follows its normal idle rules and goes back to sleep when nothing is using it. To keep it awake for a set time, add a timeout in seconds to the action. The window starts once the Sprite is ready. When it ends, the Sprite goes to sleep even if someone is still using it. This keeps it awake for an hour, then puts it to sleep:
+
+```json
+{"type":"wake","timeout":3600}
+```
+
+Automation names start with a letter or digit and can contain letters, digits, `-` and `_`, up to 64 characters.
+
+## Run a command on a schedule
+
+An `exec` action runs a command in the Sprite. This one appends the date to a log file at 2:30 every night, London time, and puts the Sprite back to sleep if the automation had to wake it:
+
+```bash
+curl -sS -X PUT "$API/sprites/dev/automations/nightly-report" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{
+    "when": {"type":"cron","expression":"30 2 * * *","timezone":"Europe/London"},
+    "action": {
+      "type": "exec",
+      "argv": ["/bin/sh","-c","date >> /home/sprite/nightly.log"],
+      "after": "sleep_if_woken",
+      "timeout": 600
+    }
+  }'
+```
+
+```json
+{
+  "data": {
+    "action": {
+      "after": "sleep_if_woken",
+      "argv": [
+        "/bin/sh",
+        "-c",
+        "date >> /home/sprite/nightly.log"
+      ],
+      "timeout": 600,
+      "type": "exec"
+    },
+    "created_at": "2026-12-04T21:45:22Z",
+    "enabled": true,
+    "id": "0_k5kZuOLwCdldEiC7dlbA",
+    "name": "nightly-report",
+    "next_run_at": "2026-12-05T02:30:00Z",
+    "next_runs": [
+      "2026-12-05T02:30:00Z",
+      "2026-12-06T02:30:00Z",
+      "2026-12-07T02:30:00Z",
+      "2026-12-08T02:30:00Z",
+      "2026-12-09T02:30:00Z"
+    ],
+    "updated_at": "2026-12-04T21:45:22Z",
+    "when": {
+      "expression": "30 2 * * *",
+      "timezone": "Europe/London",
+      "type": "cron"
+    }
+  }
+}
+```
+
+The command runs as the `sprite` user. `argv` is the program and its arguments, with no shell in between, so wrap shell syntax in `/bin/sh -c` as above. For anything with more than one step, put a script in the Sprite and run that.
+
+An exec automation runs its command whether the Sprite was asleep or already awake. `after` sets what happens to the Sprite when the command finishes:
+
+| `after` | What happens |
+|---------|--------------|
+| `none` | Nothing. The Sprite follows its normal idle rules. This is the default. |
+| `sleep_if_woken` | The Sprite goes back to sleep, but only if the automation woke it. If someone was already using it, it stays awake. |
+| `sleep` | The Sprite always goes to sleep, even if it was already awake or the command failed. |
+
+`timeout` is how long the command can run, in seconds. The default is 300 (5 minutes). When it runs out, the command is canceled and the `after` setting still applies.
+
+## Run an automation now
+
+To test an automation without waiting for its schedule, run it now:
+
+```bash
+curl -sS -X POST "$API/sprites/dev/automations/nightly-report/run" -H "$AUTH" -H "$BETA"
+```
+
+The API responds with `202` and the automation, with `last_triggered_at` set to the current time. Running it now doesn't move its schedule, and it works on a paused automation too.
+
+`202` means the run started, not that it finished. Get the automation to see how the run went:
+
+```bash
+curl -sS "$API/sprites/dev/automations/nightly-report" -H "$AUTH" -H "$BETA"
+```
+
+```json
+{
+  "data": {
+    "action": {
+      "after": "sleep_if_woken",
+      "argv": ["/bin/sh", "-c", "date >> /home/sprite/nightly.log"],
+      "timeout": 600,
+      "type": "exec"
+    },
+    "created_at": "2026-12-04T21:45:22Z",
+    "enabled": true,
+    "id": "0_k5kZuOLwCdldEiC7dlbA",
+    "last_error": null,
+    "last_exit_code": 0,
+    "last_finished_at": "2026-12-04T21:45:22Z",
+    "last_triggered_at": "2026-12-04T21:45:22Z",
+    "name": "nightly-report",
+    "next_run_at": "2026-12-05T02:30:00Z",
+    "next_runs": [
+      "2026-12-05T02:30:00Z",
+      "2026-12-06T02:30:00Z",
+      "2026-12-07T02:30:00Z",
+      "2026-12-08T02:30:00Z",
+      "2026-12-09T02:30:00Z"
+    ],
+    "updated_at": "2026-12-04T21:45:22Z",
+    "when": {
+      "expression": "30 2 * * *",
+      "timezone": "Europe/London",
+      "type": "cron"
+    }
+  }
+}
+```
+
+These fields describe the latest run, scheduled or manual:
+
+| Field | Meaning |
+|-------|---------|
+| `last_triggered_at` | When the run started. It doesn't mean the Sprite was ready or the command finished. |
+| `last_finished_at` | When the command finished. Exec automations only. |
+| `last_exit_code` | The command's exit code. |
+| `last_error` | Why the command failed to run or was interrupted, if it was. |
+| `last_scheduled_at` | The latest scheduled time the automation considered. |
+| `last_skipped_at` | The latest scheduled time that was skipped. See [Missed runs](#missed-runs). |
+| `last_skip_reason` | Why a run was skipped, such as an earlier run still being active. |
+
+A command that exits with a non-zero code sets `last_exit_code`, not `last_error`. A field that hasn't happened yet is left out or `null`.
+
+Only one automation action runs on a Sprite at a time. If another automation is still running, or a timed wake is still open, a request to run one now gets a `409` with the code `automation_running`.
+
+## List automations
+
+```bash
+curl -sS "$API/sprites/dev/automations" -H "$AUTH" -H "$BETA"
+```
+
+The response has the same automation objects in a `data` list:
+
+```json
+{
+  "data": [
+    {
+      "action": {"type": "wake"},
+      "created_at": "2026-12-04T21:45:15Z",
+      "enabled": false,
+      "id": "fo7xkbbOv4b_zz9JqSzPSw",
+      "name": "morning",
+      "next_run_at": null,
+      "next_runs": [],
+      "updated_at": "2026-12-04T21:45:38Z",
+      "when": {"expression": "0 9 * * MON-FRI", "timezone": "America/New_York", "type": "cron"}
+    },
+    {
+      "action": {
+        "after": "sleep_if_woken",
+        "argv": ["/bin/sh", "-c", "date >> /home/sprite/nightly.log"],
+        "timeout": 600,
+        "type": "exec"
+      },
+      "created_at": "2026-12-04T21:45:22Z",
+      "enabled": true,
+      "id": "0_k5kZuOLwCdldEiC7dlbA",
+      "last_error": null,
+      "last_exit_code": 0,
+      "last_finished_at": "2026-12-04T21:45:22Z",
+      "last_triggered_at": "2026-12-04T21:45:22Z",
+      "name": "nightly-report",
+      "next_run_at": "2026-12-05T02:30:00Z",
+      "next_runs": [
+        "2026-12-05T02:30:00Z",
+        "2026-12-06T02:30:00Z",
+        "2026-12-07T02:30:00Z",
+        "2026-12-08T02:30:00Z",
+        "2026-12-09T02:30:00Z"
+      ],
+      "updated_at": "2026-12-04T21:45:22Z",
+      "when": {"expression": "30 2 * * *", "timezone": "Europe/London", "type": "cron"}
+    }
+  ]
+}
+```
+
+## Change, pause or delete an automation
+
+`PUT` to an existing name updates it. `PATCH` does the same. Fields you leave out keep their values, but a `when` or `action` you send replaces the whole object, so send every field you want in it.
+
+To pause an automation, set `enabled` to `false`:
+
+```bash
+curl -sS -X PATCH "$API/sprites/dev/automations/morning" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"enabled":false}'
+```
+
+A paused automation keeps its settings and history, and you can still run it now. Its `next_run_at` is `null` and `next_runs` is empty. When you set `enabled` back to `true`, it waits for its next scheduled time rather than catching up.
+
+To delete an automation:
+
+```bash
+curl -sS -X DELETE "$API/sprites/dev/automations/morning" -H "$AUTH" -H "$BETA"
+```
+
+The API responds with `204` and no body.
+
+Pausing, changing or deleting an automation doesn't cancel a run that has already started. That run finishes on its own terms.
+
+## Checkpoints, restores and forks
+
+Checkpoints save a Sprite's automations along with its other settings: names, schedules, actions and whether each one is paused.
+
+- **Restoring a checkpoint replaces the Sprite's automations** with the ones saved in it. Automations added after the checkpoint are removed, and schedules continue from the current time. A run that was interrupted isn't replayed.
+- **A fork gets the checkpoint's automations**, with new IDs and no run history. Enabled automations start running once the fork is ready, so a fork of a Sprite with a nightly job runs that job too. Pause or delete them in the fork if you don't want that.
+
+## Cron schedules
+
+`expression` takes exactly five fields: minute, hour, day of month, month and day of week. An automation runs at most once a minute. If you restrict both the day of month and the day of week, a day has to match both.
+
+`timezone` is an IANA time zone name, such as `America/New_York` or `Europe/London`. It's optional and defaults to `UTC`. The schedule follows local time in that zone across daylight saving changes, and each local time runs at most once:
+
+- A time skipped when the clocks go forward runs once, at the first moment after the gap. A 2:30 run on a night that jumps from 2:00 to 3:00 runs at 3:00.
+- A time repeated when the clocks go back runs only the first time it happens.
+
+<Warning>
+You can't change an existing automation's time zone. To use a different zone, delete the automation and create it again. An update that leaves out `timezone` keeps the current one.
+</Warning>
+
+## Missed runs
+
+If a scheduled run can't start on time, Sprites catches up when it can, within limits:
+
+- Missed runs don't pile up. However many times were missed, at most one catch-up run happens, for the latest one.
+- A run more than an hour late is skipped. `last_skipped_at` records it, and the automation waits for its next scheduled time.
+
+A scheduled run can also be skipped while an earlier run is still active. `last_skip_reason` says when that happened.
+
+## Limits
+
+| Limit | Value |
+|-------|-------|
+| Automations per Sprite | 10 by default |
+| Schedule frequency | Once a minute at most, for each automation |
+| Catch-up window for a missed run | 1 hour |
+| `timeout` | 1 to 86,400 seconds (24 hours) |
+| Exec command | 1 to 128 arguments |
+| Name | Up to 64 characters |
+
+Creating an automation past the limit gets a `429`:
+
+```json
+{"error":{"code":"org_limit_exceeded","message":"Org limit exceeded.","details":{"count":10,"limit":10,"setting":"automations_per_compute"},"request_id":"GO4rJ81F-UbYW-MHstYB"}}
+```
+
+## Errors
+
+An automation the API can't accept gets a `400` with the code `invalid_automation` and a message that says what's wrong. For example, changing the time zone:
+
+```json
+{"error":{"code":"invalid_automation","message":"timezone cannot be changed from America/New_York; delete and recreate the automation to use Europe/Paris","details":{"message":"timezone cannot be changed from America/New_York; delete and recreate the automation to use Europe/Paris"},"request_id":"GO4rJNAkzn5lX3kDzl8H"}}
+```
+
+An unknown automation name gets a `404` with the code `not_found`.
