@@ -43,7 +43,7 @@ Everything you write is kept across warm stops, cold stops, idle sleep and moves
 
 An ephemeral disk uses fast storage local to the host, with roughly 250 megabytes per second (about 2 Gbit/s) or more of sustained sequential write throughput. In our tests it was several times faster than a durable disk when writing real (non-zero) data.
 
-An ephemeral disk is rebuilt from the image at every cold start. Its writes stay on the host running it and are never saved, so the data disappears when the Sprite is turned off. The Sprite itself isn't deleted. It keeps its name, config, services, secrets and URL. Only its disk starts over.
+An ephemeral disk is rebuilt from the image at every cold start. Its writes stay on the host running it and are never saved, so the data disappears when the Sprite is turned off. The Sprite itself isn't deleted. It keeps its name, config, services and URL. Only its disk starts over.
 
 ### Create a scratch Sprite
 

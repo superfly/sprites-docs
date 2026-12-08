@@ -21,7 +21,6 @@ A checkpoint holds the whole filesystem and the managed service definitions. Eve
 |---------|---------|------|
 | Filesystem and services | From the checkpoint | From the checkpoint |
 | Labels | Unchanged | Copied from the source Sprite as it is now |
-| Secrets | Unchanged | Copied from the source Sprite as it is now |
 | CPU, RAM and disk config | Unchanged | Copied from the source Sprite as it is now |
 | URL public and private settings | Unchanged | Not copied: services start private |
 | Network policy | Unchanged | Not copied |
@@ -91,7 +90,7 @@ curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$BETA" -H "$JSON" \
 ```
 </CodeGroup>
 
-`job-001` is a full, independent Sprite with its own copy of the filesystem, the checkpoint's services, and the template's current config, labels and secrets. A new fork starts out stopped and wakes on first use. The stream ends with a `fork` event containing the new Sprite. If you don't give a name, the fork is called `template-fork-RANDOM`.
+`job-001` is a full, independent Sprite with its own copy of the filesystem, the checkpoint's services, and the template's current config and labels. A new fork starts out stopped and wakes on first use. The stream ends with a `fork` event containing the new Sprite. If you don't give a name, the fork is called `template-fork-RANDOM`.
 
 ### Fork many at once
 
