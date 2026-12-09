@@ -27,7 +27,7 @@ Sprites 2 is a new version of Sprites, rebuilt on new infrastructure. A Sprite i
 
 If you already use Sprites 1, check these before you move work over:
 
-- **The API is different.** Sprites 2 has its own OpenAPI description at `https://api.sprites.dev/openapi.json?version=beta-2026-12-01`. Some Sprites 1 endpoints don't exist in Sprites 2, including `fs/read` and `fs/list`.
+- **The API is different.** Sprites 2 has its own OpenAPI description at `https://api.sprites.dev/openapi.json?version=2026-12-01`. Some Sprites 1 endpoints don't exist in Sprites 2, including `fs/read` and `fs/list`.
 - **No `/proxy` endpoint.** Use per-service URLs, or forward a local port with `ssh -L` for things like login flows that expect `localhost`.
 - **Memory is billed differently.** See [Pricing](#pricing).
 - **One root disk.** Each Sprite has one durable root disk. OS updates, installed software and your data all live on it. There's no separate data disk yet.
@@ -51,14 +51,14 @@ The new organization starts empty. It doesn't bring over your connectors or anyt
 
 Use the new organization's slug and tokens for everything you do with Sprites 2.
 
-To use Sprites 2 through the API, send the `Sprites-Api-Beta: 2026-12-01` header with every request:
+To use Sprites 2 through the API, send the `Sprites-Api-Version: 2026-12-01` header with every request. The older `Sprites-Api-Beta: 2026-12-01` header still works for existing scripts.
 
 {/* Jae, 30 Nov: send it on every request, even though the server currently responds without it. Don't document the Sprites-Api-Version/400 behavior: it's in the new router, which isn't fully switched over. */}
 
 ```bash
 curl -sS "https://api.sprites.dev/v1/sprites" \
   -H "Authorization: Bearer $SPRITES_TOKEN" \
-  -H "Sprites-Api-Beta: 2026-12-01"
+  -H "Sprites-Api-Version: 2026-12-01"
 ```
 
 ## Limits during the beta

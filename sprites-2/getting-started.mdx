@@ -44,14 +44,14 @@ There are two SSH addresses:
 export SPRITES_TOKEN=...   # your organization token
 API=https://api.sprites.dev/v1
 AUTH="Authorization: Bearer $SPRITES_TOKEN"
-BETA="Sprites-Api-Beta: 2026-12-01"
+API_VERSION="Sprites-Api-Version: 2026-12-01"
 JSON="Content-Type: application/json"
 ```
 
-The full API is described in OpenAPI at `https://api.sprites.dev/openapi.json?version=beta-2026-12-01`.
+The full API is described in OpenAPI at `https://api.sprites.dev/openapi.json?version=2026-12-01`.
 
 <Warning>
-Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` describes the Sprites 1 API.
+Without `?version=2026-12-01`, `https://api.sprites.dev/openapi.json` describes the Sprites 1 API.
 </Warning>
 
 ## Create and use a Sprite
@@ -64,7 +64,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     ```
 
     ```bash HTTP API
-    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
       -d '{"name":"dev"}'
     ```
     </CodeGroup>
@@ -79,7 +79,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     ```
 
     ```bash HTTP API
-    curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$BETA" -H "$JSON" \
+    curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
       -d '{"argv":["/bin/sh","-lc","uname -a && pwd"]}'
     ```
     </CodeGroup>
@@ -127,7 +127,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     ```
 
     ```bash HTTP API
-    curl -sS "$API/sprites/dev" -H "$AUTH" -H "$BETA"
+    curl -sS "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION"
     ```
     </CodeGroup>
 
@@ -147,7 +147,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     ```
 
     ```bash HTTP API
-    curl -sS -X DELETE "$API/sprites/dev" -H "$AUTH" -H "$BETA"
+    curl -sS -X DELETE "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION"
     ```
     </CodeGroup>
 
@@ -167,7 +167,7 @@ ssh my-org@sprites.dev sprite create agent ghcr.io/acme/agent-env:1.4
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name":"agent","config":{"image_url":"ghcr.io/acme/agent-env:1.4"}}'
 ```
 </CodeGroup>
@@ -192,7 +192,7 @@ ssh my-org@sprites.dev sprite create agent ghcr.io/acme/agent-env:1.4 --image-au
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name":"agent","config":{"image_url":"ghcr.io/acme/agent-env:1.4","image_auth":"'"$IMAGE_AUTH"'"}}'
 ```
 </CodeGroup>
@@ -209,7 +209,7 @@ ssh my-org@sprites.dev sprite create box ghcr.io/acme/systemd-box:1.0 --init sys
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name":"box","config":{"image_url":"ghcr.io/acme/systemd-box:1.0","init":"systemd"}}'
 ```
 </CodeGroup>
