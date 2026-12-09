@@ -1,0 +1,140 @@
+---
+title: Move a Sprite from Sprites 1 to Sprites 2
+sidebarTitle: "Move from Sprites 1"
+description: "Copy a Sprite's files from Sprites 1 to a new Sprites 2 Sprite, then set up its software, services and settings again."
+---
+
+{/* Draft, 9 Dec. Tested from a Sprites 1 Sprite to a Sprites 2 Sprite with sprite CLI 0.0.1-rc48: pack, pull, upload through exec, services create. The SSH upload (scp and ssh to the guest address) is not tested yet. */}
+
+There's no automatic way to move a Sprite from Sprites 1 to Sprites 2. You create a new Sprite and copy your files into it, then set up the rest again. Your Sprites 1 Sprite keeps running the whole time, so you can switch over when the new one is ready.
+
+## What moves and what doesn't
+
+| | How it gets to Sprites 2 |
+|---|---|
+| Files in your home directory and app directories | You copy them, as shown below |
+| Installed packages and language runtimes | You install them again. Sprites 2 uses a different base image. |
+| Services | You create them again |
+| Labels, URL settings and network policy | You set them again |
+| Checkpoints | They don't move. Create new ones once the Sprite is set up. |
+| Tokens and connectors | They don't move. Sprites 2 uses its own organization's tokens. |
+
+Read [How Sprites 2 differs from Sprites 1](/sprites-2/overview#how-sprites-2-differs-from-sprites-1) before you start. If your code calls the Sprites API, it needs changes too.
+
+## Before you begin
+
+You need:
+
+- Sprites 2 for your organization. See [Get access](/sprites-2/overview#get-access).
+- The `sprite` CLI, logged in to your Sprites 1 organization.
+- SSH access to Sprites 2, as in [Get started with Sprites 2](/sprites-2/getting-started).
+
+The examples move a Sprites 1 Sprite called `old` into a new Sprites 2 Sprite called `new`, in the organization `my-org`.
+
+## Look at what the old Sprite runs
+
+Before you copy anything, note what you'll need to set up again. On the Sprites 1 Sprite, list its services and the packages you installed:
+
+```bash
+sprite exec -s old -- sprite-env services list
+sprite exec -s old -- apt-mark showmanual
+```
+
+Keep the service list. You'll use it to create the same services in the new Sprite.
+
+## Create the new Sprite
+
+```bash
+ssh my-org@sprites.dev sprite create new
+```
+
+{/* TODO(verify): labels and size flags at create if the old Sprite had them, e.g. --label web. */}
+
+## Copy your files
+
+Pack the files into one archive on the old Sprite, download it, then unpack it in the new one.
+
+1. Pack your home directory on the Sprites 1 Sprite. Add any other directories your apps use.
+
+   ```bash
+   sprite exec -s old -- tar czf /tmp/sprite-home.tgz -C /home/sprite .
+   ```
+
+   To leave out caches you can rebuild, add `--exclude` options, such as `--exclude=./.cache`.
+
+1. Download the archive and check it:
+
+   ```bash
+   sprite file pull -s old /tmp/sprite-home.tgz ./sprite-home.tgz
+   gzip -t sprite-home.tgz && echo "archive OK"
+   ```
+
+   <Warning>
+   Use `sprite file pull` to download the archive. Don't stream it out with `sprite exec -s old -- tar czf - ... > file`. In our tests, large output from `sprite exec` on Sprites 1 was sometimes cut short with no error.
+   </Warning>
+   {/* 9 Dec: 8 of 8 runs of `sprite exec ... head -c 3000000 /dev/zero` on two Sprites 1 Sprites returned 65 KB to 2 MB, exit 0. Same test on Sprites 2 returned all 3 MB every time. sprite file pull (fs/read) was complete 3 of 3. Report to the Sprites team. */}
+
+1. Upload the archive to the new Sprite and unpack it into a separate directory:
+
+   ```bash
+   scp sprite-home.tgz new--default--my-org@sprites.dev:/tmp/sprite-home.tgz
+   ssh new--default--my-org@sprites.dev 'mkdir -p ~/from-sprites-1 && tar xzf /tmp/sprite-home.tgz -C ~/from-sprites-1'
+   ```
+   {/* TODO(verify): scp and ssh to the guest address. Not tested from the docs Sprite (sprites.dev port 22 resets from inside a Sprite). The exec route below was tested 4 of 4. `sprite file push` to a Sprites 2 Sprite fails with "directory ... does not exist". */}
+
+   If you use the `sprite` CLI with your Sprites 2 organization instead, pipe the archive into `sprite exec`:
+
+   ```bash
+   sprite exec -o my-org -s new -- sh -c 'mkdir -p ~/from-sprites-1 && tar xzf - -C ~/from-sprites-1' < sprite-home.tgz
+   ```
+
+1. Move what you need into place. Unpacking into `~/from-sprites-1` keeps your old dotfiles, such as `.bashrc` and `.profile`, from replacing the new Sprite's. Those files can point at paths that only exist on Sprites 1.
+
+   ```bash
+   ssh new--default--my-org@sprites.dev 'mv ~/from-sprites-1/myapp ~/myapp'
+   ```
+
+The archive keeps file permissions and symbolic links.
+
+## Install your software again
+
+Sprites 2 starts from a different base image. Install the packages from your `apt-mark showmanual` list that the new Sprite doesn't already have:
+
+```bash
+ssh new--default--my-org@sprites.dev 'sudo apt-get update && sudo apt-get install -y PACKAGE'
+```
+
+Language runtimes live in a different place. Sprites 1 keeps them under `/.sprite/languages`, and Sprites 2 manages them with mise. A command or script that uses a full path such as `/.sprite/languages/ruby/...` needs to change to the plain command name, such as `ruby` or `bundle`.
+
+If you'd rather start from your own setup, create the Sprite from a [custom image](/sprites-2/getting-started#use-your-own-container-image).
+
+## Create your services again
+
+Create each service from your list with `sprite-env services create`, run inside the new Sprite. This runs a web app as the `http` service on port 8080, which is the one the Sprite's URL serves:
+
+```bash
+ssh new--default--my-org@sprites.dev \
+  "sprite-env services create http --http-port 8080 --restart always -- python3 /home/sprite/myapp/server.py"
+```
+
+A new Sprite already has an `http` service with no command. Creating `http` replaces it. Use the same name, port and command as before, and update any `/.sprite/languages` paths. Check that it's running:
+
+```bash
+ssh new--default--my-org@sprites.dev 'sprite-env services list'
+```
+
+The Sprite's URL is private to your organization until you make it public. See [Get started with Sprites 2](/sprites-2/getting-started) to open it up.
+
+## Things that work differently
+
+- **Keeping a Sprite awake.** Sprites 2 doesn't have the Tasks API. Use `sprite-env keep-awake --for 30m` inside the Sprite, and `sprite-env keep-awake --release` when you're done.
+- **Reading files through the API.** `fs/read` and `fs/list` don't exist in Sprites 2. Use `scp`, SFTP or `sprite exec`.
+- **Tokens.** Use your Sprites 2 organization's tokens and send the beta header. See [Get access](/sprites-2/overview#get-access).
+
+## Switch over
+
+When the new Sprite works:
+
+1. Create a checkpoint of it so you have a starting point to go back to.
+1. Point anything that used the old Sprite's URL at the new one.
+1. Delete the old Sprite when you no longer need it: `sprite destroy old`. Its checkpoints are deleted with it.
