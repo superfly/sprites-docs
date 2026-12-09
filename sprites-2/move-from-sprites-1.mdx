@@ -4,7 +4,7 @@ sidebarTitle: "Move from Sprites 1"
 description: "Copy a Sprite's files from Sprites 1 to a new Sprites 2 Sprite, then set up its software, services and settings again."
 ---
 
-{/* Draft, 9 Dec. Tested from a Sprites 1 Sprite to a Sprites 2 Sprite with sprite CLI 0.0.1-rc48: pack, pull, upload through exec, services create. The SSH upload (scp and ssh to the guest address) is not tested yet. */}
+{/* Draft, 9 Dec. Tested from a Sprites 1 Sprite to a Sprites 2 Sprite with sprite CLI 0.0.1-rc48: pack, pull, upload through exec, services create. scp and ssh to the guest address tested from a Mac by Kristin, 9 Dec. */}
 
 There's no automatic way to move a Sprite from Sprites 1 to Sprites 2. You create a new Sprite and copy your files into it, then set up the rest again. Your Sprites 1 Sprite keeps running the whole time, so you can switch over when the new one is ready.
 
@@ -83,7 +83,7 @@ Pack the files into one archive on the old Sprite, download it, then unpack it i
    scp sprite-home.tgz new--default--my-org@sprites.dev:/tmp/sprite-home.tgz
    ssh new--default--my-org@sprites.dev 'mkdir -p ~/from-sprites-1 && tar xzf /tmp/sprite-home.tgz -C ~/from-sprites-1'
    ```
-   {/* TODO(verify): scp and ssh to the guest address. Not tested from the docs Sprite (sprites.dev port 22 resets from inside a Sprite). The exec route below was tested 4 of 4. `sprite file push` to a Sprites 2 Sprite fails with "directory ... does not exist". */}
+   {/* 9 Dec: scp and ssh to the guest address tested from a Mac. The exec route below was tested 4 of 4. `sprite file push` to a Sprites 2 Sprite fails with "directory ... does not exist". */}
 
    If you use the `sprite` CLI with your Sprites 2 organization instead, pipe the archive into `sprite exec`:
 
