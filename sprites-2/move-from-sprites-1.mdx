@@ -29,6 +29,9 @@ You need:
 - The `sprite` CLI, logged in to your Sprites 1 organization.
 - SSH access to Sprites 2, as in [Get started with Sprites 2](/sprites-2/getting-started).
 
+The first time you use an SSH key with Sprites 2, you approve it in your browser. Run `ssh my-org@sprites.dev` once and follow the prompt before you use `scp` or run commands over SSH. Those fail with "Connection closed" until the key is approved.
+{/* 9 Dec: non-interactive SSH with an unapproved key fails fast (sprites-api lib/sprites/ssh/channel.ex pending_auth_fail_fast); its hint says sprites.test instead of sprites.dev. */}
+
 The examples move a Sprites 1 Sprite called `old` into a new Sprites 2 Sprite called `new`, in the organization `my-org`.
 
 ## Look at what the old Sprite runs
