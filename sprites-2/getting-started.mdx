@@ -83,6 +83,21 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
       -d '{"argv":["/bin/sh","-lc","uname -a && pwd"]}'
     ```
     </CodeGroup>
+
+    A command is stopped after 30 seconds unless you set a longer timeout, up to 600000 ms (10 minutes). Installs and builds usually need one:
+
+    <CodeGroup>
+    ```bash SSH
+    ssh my-org@sprites.dev sprite exec dev --timeout-ms 300000 'npm ci'
+    ```
+
+    ```bash HTTP API
+    curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$BETA" -H "$JSON" \
+      -d '{"command":"npm ci","timeout_ms":300000}'
+    ```
+    </CodeGroup>
+
+    A command that runs out of time is killed, and the response ends with an `exec_timeout` error.
   </Step>
 
   <Step title="Open a shell">
@@ -246,6 +261,8 @@ Commands that change a Sprite, such as create, start, stop, exec, checkpoint and
 ```json
 {"type":"error","error":{"code":"exec_timeout","message":"Command timed out.","request_id":"GN4c..."}}
 ```
+
+This one means the command ran past its timeout: 30 seconds, unless you set `timeout_ms`.
 
 Read to the last line and check for `"type":"error"`. When an error includes a `request_id`, include it when you report a problem.
 
