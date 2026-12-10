@@ -17,9 +17,18 @@ There's no automatic way to move a Sprite from Sprites 1 to Sprites 2. You creat
 | Services | You create them again |
 | Labels, URL settings and network policy | You set them again |
 | Checkpoints | They don't move. Create new ones once the Sprite is set up. |
-| Tokens and connectors | They don't move. Sprites 2 uses its own organization's tokens. |
+| Tokens and connectors | In the same organization, they stay. In a separate Sprites 2 organization, they don't move. |
 
 Read [How Sprites 2 differs from Sprites 1](/sprites-2/overview#how-sprites-2-differs-from-sprites-1) before you start. If your code calls the Sprites API, it needs changes too.
+
+## Choose an organization for the new Sprite
+
+You can create the new Sprite in the same organization as the old one, or in a separate Sprites 2 organization. See [Get access](/sprites-2/overview#get-access).
+
+- **The same organization.** An admin turns on Sprites 2 on the organization's **Settings** page. New Sprites are then created on Sprites 2, and the old Sprite keeps running on Sprites 1. You use one organization slug for both. Tokens you already have keep working, except tokens limited to certain Sprites.
+- **A separate Sprites 2 organization.** The new Sprite gets its own organization, slug and tokens, billed through your existing organization. Connectors don't come with it.
+
+{/* TODO(verify): after the in-place switch, do the org's connectors work from Sprites 2 Sprites? Settings switch is behind sprites-2-ga until 15 Dec; test then. */}
 
 ## Before you begin
 
@@ -32,7 +41,7 @@ You need:
 The first time you use an SSH key with Sprites 2, you approve it in your browser. Run `ssh my-org@sprites.dev` once and follow the prompt before you use `scp` or run commands over SSH. Those fail with "Connection closed" until the key is approved.
 {/* 9 Dec: non-interactive SSH with an unapproved key fails fast (sprites-api lib/sprites/ssh/channel.ex pending_auth_fail_fast); its hint says sprites.test instead of sprites.dev. */}
 
-The examples move a Sprites 1 Sprite called `old` into a new Sprites 2 Sprite called `new`, in the organization `my-org`.
+The examples move a Sprites 1 Sprite called `old` into a new Sprites 2 Sprite called `new`, both in the organization `my-org`. If you use a separate Sprites 2 organization, use its slug in the commands for the new Sprite.
 
 ## Look at what the old Sprite runs
 
@@ -85,7 +94,7 @@ Pack the files into one archive on the old Sprite, download it, then unpack it i
    ```
    {/* 9 Dec: scp and ssh to the guest address tested from a Mac. The exec route below was tested 4 of 4. `sprite file push` to a Sprites 2 Sprite fails with "directory ... does not exist". */}
 
-   If you use the `sprite` CLI with your Sprites 2 organization instead, pipe the archive into `sprite exec`:
+   If you'd rather use the `sprite` CLI, pipe the archive into `sprite exec`:
 
    ```bash
    sprite exec -o my-org -s new -- sh -c 'mkdir -p ~/from-sprites-1 && tar xzf - -C ~/from-sprites-1' < sprite-home.tgz
@@ -132,7 +141,7 @@ The Sprite's URL is private to your organization until you make it public. See [
 
 - **Keeping a Sprite awake.** Sprites 2 doesn't have the Tasks API. Use `sprite-env keep-awake --for 30m` inside the Sprite, and `sprite-env keep-awake --release` when you're done.
 - **Reading files through the API.** `fs/read` and `fs/list` don't exist in Sprites 2. Use `scp`, SFTP or `sprite exec`.
-- **Tokens.** Use your Sprites 2 organization's tokens and send the beta header. See [Get access](/sprites-2/overview#get-access).
+- **Tokens and the API.** New tokens start with `fm2_`, and tokens limited to certain Sprites can't control Sprites 2 Sprites. Send the Sprites 2 API version header with every request. See [Get access](/sprites-2/overview#get-access).
 
 ## Switch over
 
