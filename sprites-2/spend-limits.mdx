@@ -1,0 +1,105 @@
+---
+title: Spend limits
+sidebarTitle: "Spend limits"
+description: "Set a monthly spend limit on a Sprites 2 Sprite, see when the limit stops it, and let it start again."
+---
+
+<Warning>
+This page applies only to Sprites 2. Sprites 1 Sprites don't have a spend limit.
+</Warning>
+
+A spend limit caps what one Sprite can cost in a month. When the Sprite reaches its limit, Sprites stops it and refuses to start it again until an org admin raises or removes the limit, or the month ends. Use it to put a ceiling on a Sprite you run for a customer or an agent.
+
+## What counts
+
+The limit is in US dollars at [list price](/sprites-2/overview#pricing), before credits, for the current month in UTC. It counts CPU, memory, hot storage, and storage requests and egress. Cold storage doesn't count, so a stopped Sprite doesn't use up its limit.
+
+Sprites checks spend about every 5 minutes, so a Sprite can go a few cents past its limit before it stops.
+
+## Set a limit
+
+Only org admins and tokens with full access to the organization can set, change or remove a limit.
+
+### With the API
+
+The examples use a Sprite named `dev` and these variables:
+
+```bash
+export SPRITES_TOKEN=...   # your organization token
+API=https://api.sprites.dev/v1
+AUTH="Authorization: Bearer $SPRITES_TOKEN"
+BETA="Sprites-Api-Beta: 2026-12-01"
+JSON="Content-Type: application/json"
+```
+
+Send `spend_limit` in a `PUT` to the Sprite. `amount_cents` is the limit in US cents, from 1 to 100,000,000. This sets a $50 limit:
+
+```bash
+curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"spend_limit":{"amount_cents":5000}}'
+```
+
+The response is the Sprite as JSON. Its `spend_limit` field shows the limit and this month's estimated spend:
+
+```json
+"spend_limit": {
+  "amount_cents": 5000,
+  "month_spend_cents": 1234,
+  "spend_estimated_at": "2026-12-09T18:05:00Z",
+  "reached": false,
+  "reached_at": null
+}
+```
+
+To remove the limit, send `{"spend_limit": null}`. Send `spend_limit` on its own: a request that combines it with other fields gets a `400`.
+
+### In the dashboard
+
+Open the Sprite's page in the Fly.io dashboard and enter the limit in US dollars on the **Spend limit** card.
+
+### With flyctl
+
+```bash
+fly sprites limit set dev 50    # set a $50 limit
+fly sprites limit dev           # show the limit and this month's spend
+fly sprites limit remove dev    # remove the limit
+```
+
+## When a Sprite reaches its limit
+
+Sprites cold stops the Sprite. Its processes end and its memory isn't kept. Its disk is kept.
+
+`GET /v1/sprites/{name}` and the JSON list show the Sprite as `cold`, with a `stop_reason`:
+
+```json
+"status": "cold",
+"stop_reason": {"reason": "spend_limit", "at": "2026-12-09T18:10:00Z"}
+```
+
+`stop_reason` is there only while the limit keeps the Sprite stopped, and `spend_limit.reached` is `true`. To see the stop as it happens, follow `GET /v1/changefeed` or the NDJSON list: their events carry `stop_reason` too.
+
+While the Sprite is stopped:
+
+- Exec, console, start and fork get HTTP `403` with the code `sprite_spend_limit_reached`. The `message` gives the limit, the month and how to start the Sprite again:
+
+  ```json
+  {
+    "status": 403,
+    "code": "sprite_spend_limit_reached",
+    "message": "This Sprite reached its spend limit of $50.00 for December 2026, so it is stopped. To start it now, an org admin can raise the limit above this month's spend, or remove the limit. Otherwise, it can start again on January 1.",
+    "amount_cents": 5000,
+    "month": "2026-12-01"
+  }
+  ```
+
+- Requests to the Sprite's URLs get `503` with `{"error": "Sprite is unavailable"}`. Visitors see no billing details.
+
+## Start the Sprite again
+
+The Sprite can start again when one of these happens:
+
+- An org admin raises the limit above this month's spend.
+- An org admin removes the limit.
+- A new month starts in UTC.
+
+None of these starts the Sprite. It starts when you start it, or on the next request that wakes it, such as an exec or a request to its URL. A limit raised to this month's spend or less keeps the Sprite stopped.
