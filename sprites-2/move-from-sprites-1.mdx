@@ -48,11 +48,12 @@ The examples move a Sprites 1 Sprite called `old` into a new Sprites 2 Sprite ca
 Before you copy anything, note what you'll need to set up again. On the Sprites 1 Sprite, list its services and the packages you installed:
 
 ```bash
+sprite info -s old
 sprite exec -s old -- sprite-env services list
 sprite exec -s old -- apt-mark showmanual
 ```
 
-Keep the service list. You'll use it to create the same services in the new Sprite.
+`sprite info` shows the Sprite's URL setting and any labels. Keep the service list. You'll use it to create the same services in the new Sprite.
 
 ## Create the new Sprite
 
@@ -60,7 +61,13 @@ Keep the service list. You'll use it to create the same services in the new Spri
 ssh my-org@sprites.dev sprite create new
 ```
 
-{/* TODO(verify): labels and size flags at create if the old Sprite had them, e.g. --label web. */}
+If the old Sprite has labels, add them when you create the new one. Repeat `--label` for each label:
+
+```bash
+ssh my-org@sprites.dev sprite create new --label web --label env:prod
+```
+
+{/* 10 Dec: sprite info on Sprites 1 prints "Labels: ..." only when there are labels. A Sprites 2 Sprite created with --label web --label env:prod showed both. Size flags left out: Sprites 1 has no per-Sprite size to carry over, and Sprites 2 create keeps its resource defaults (ssh docs@sprites.dev). */}
 
 ## Copy your files
 
