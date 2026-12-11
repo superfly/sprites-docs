@@ -1,0 +1,148 @@
+---
+title: Claude Linked Billing
+description: "Link your Claude organization to Sprites so Claude API requests from your Sprites are billed by Anthropic to your own Claude account, with no API key in any Sprite."
+---
+
+The Claude connector lets your Sprites call the Claude API and have Anthropic bill your own Claude organization for it. You link your Claude organization once from the Fly.io dashboard, an Admin or Billing member of that Claude organization approves the link on Claude's page, and from then on Claude requests from your Sprites show up on your Claude bill.
+
+There's no API key to copy into a Sprite, store, or rotate. Like every [connector](/concepts/connectors), the credential stays with Sprites and your Sprites reach Claude through the Sprites gateway.
+
+Claude linked billing works with every Sprite, on Sprites 1 and [Sprites 2](/sprites-2/overview). Anthropic explains the Claude side in [Linked billing on Claude Platform](https://claude.com/resources/articles/linked-billing-on-claude-platform).
+
+## Before you link
+
+Check these before you start:
+
+- **Your Claude organization must pay Anthropic directly**, with prepaid credits or invoiced billing. Organizations billed through a cloud marketplace (AWS, Google Cloud or Azure) are refused, at linking or on every request. An organization with only a Claude subscription can't link.
+- **Someone who is an Admin or Billing member of the Claude organization** has to approve the link. They don't need to be the person who starts it in the Fly.io dashboard, but they do need to be the one who clicks through on Claude's page.
+- **One Claude organization links to one Sprites organization.**
+
+<Warning>
+**Requests run in Fly.io's Claude organization**
+
+Anthropic bills your organization, but the requests themselves run under Fly.io's Claude organization. Fly.io's data retention, rate limits, usage tier and model access apply. Your own organization's zero data retention (ZDR), business associate agreement (BAA), customer-managed encryption keys (CMEK) and IP allowlist **do not**.
+
+If your usage needs any of those, use a [Claude API key connector](#use-an-api-key-instead) instead.
+</Warning>
+
+## Link your Claude organization
+
+1. In the Fly.io dashboard, open your organization, then **Connectors**, and click **Add connection**.
+2. Pick the **Claude** card. **Connect Claude** opens.
+3. Choose which Sprites can use the connector. You can change this later; see [Configuring access](/concepts/connectors#configuring-access).
+4. Click **Continue with Claude**. You're sent to Claude's approval page.
+5. An Admin or Billing member of your Claude organization approves the link. This is also where they can set a monthly spend cap for Fly.io.
+6. Claude sends you back to the Connectors page, where the new connection shows as **Claude (linked billing)**.
+
+Until it grants access to at least one Sprite, the connector can't be used, the same as any other connector.
+
+## Call Claude from a Sprite
+
+Point Anthropic's SDK, or anything else that speaks the Claude API, at the connector's gateway URL. You'll find the exact URL on the connector's detail page. It looks like this:
+
+```
+https://api.sprites.dev/v1/gateway/claude/<connection_id>
+```
+
+Set two environment variables in the Sprite:
+
+```bash
+export ANTHROPIC_BASE_URL="https://api.sprites.dev/v1/gateway/claude/<connection_id>"
+export ANTHROPIC_API_KEY="sprites"
+```
+
+`ANTHROPIC_API_KEY` is a placeholder. Anthropic's SDKs refuse to send a request without a key, so give them any value; the gateway drops it and attaches the connection's own credential.
+
+Then use the SDK as usual:
+
+```python
+from anthropic import Anthropic
+
+client = Anthropic()  # reads ANTHROPIC_BASE_URL and ANTHROPIC_API_KEY
+
+message = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=1024,
+    messages=[{"role": "user", "content": "Hello from a Sprite"}],
+)
+print(message.content[0].text)
+```
+
+Or with `curl`:
+
+```bash
+curl -s "$ANTHROPIC_BASE_URL/v1/messages" \
+  -H "content-type: application/json" \
+  -H "anthropic-version: 2023-06-01" \
+  -d '{
+    "model": "claude-sonnet-5-5",
+    "max_tokens": 1024,
+    "messages": [{"role": "user", "content": "Hello from a Sprite"}]
+  }'
+```
+
+### What the gateway forwards
+
+Only these Claude API endpoints are available through the connector:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /v1/messages` | The Messages API, including streaming |
+| `POST /v1/messages/count_tokens` | Token counting |
+| `GET /v1/models` and `GET /v1/models/<id>` | The model list |
+
+The gateway passes your `anthropic-version` and `anthropic-beta` headers through, and returns Anthropic's `request-id`, `retry-after` and `anthropic-ratelimit-*` headers.
+
+A Sprite can't change who pays. The gateway refuses a Messages request whose body sets `billing_policy`, or whose body isn't a plain JSON object, and it drops Anthropic's billing beta from `anthropic-beta`.
+
+## Spend caps and usage
+
+Usage appears in your Claude Console under **Linked platforms**. It's billed by Anthropic, not Fly.io, so it doesn't appear on your Fly.io invoice.
+
+The spend cap you set for Fly.io on Claude's approval page counts usage at Anthropic's list prices. When that cap, or your Claude organization's own monthly spend limit, is reached, Anthropic refuses further requests with an error. Fly.io never pays for them instead, so plan for that error in long-running agents.
+
+## Relink or unlink
+
+**Relink**: open the Claude connection in the dashboard and click **Relink**. Relinking removes the current link before Claude shows its approval page, so the dashboard asks you to confirm first. Your Sprite access settings stay the same after a relink. If you click **Continue with Claude** while a link already exists, the dashboard tells you to use Relink instead.
+
+**Unlink**: delete the connection from the dashboard, or unlink Fly.io from **Linked platforms** in the Claude Console. Either side ends it. Deleting your Sprites organization also unlinks your Claude organization, so it's free to link somewhere else.
+
+## Use an API key instead
+
+If you need your own organization's data settings (ZDR, BAA, CMEK or an IP allowlist), or you already have a key you want to use, pick **Use a Claude API key instead** under **Continue with Claude**. That creates a **Claude (API key)** connector: requests run in your own Claude organization under your key, and you manage the key yourself.
+
+## Common errors
+
+### When linking
+
+**"Claude is already linked for this organization."**
+Your Sprites organization already has a Claude connection. Open it and use **Relink**.
+
+**"That Claude organization is already linked, maybe to another Fly.io organization."**
+A Claude organization can link to only one Sprites organization. Unlink Fly.io under **Linked platforms** in the Claude Console, then link again from here.
+
+**"Claude didn't link an organization."**
+The approval was cancelled, or the Claude account that approved isn't an Admin or Billing member of an eligible organization. See [Before you link](#before-you-link).
+
+**"We couldn't confirm that the link finished."**
+The approval went through on Claude's side, but Sprites didn't get a clear answer back. Check **Linked platforms** in the Claude Console before you try again. If Fly.io is listed but no connection shows in the dashboard, relink.
+
+**"Another Claude link for this organization is finishing."**
+Someone else in your organization is linking at the same time. Wait a minute, then try again.
+
+### When calling Claude from a Sprite
+
+**`503 connection_refresh_on_hold`**
+Sprites couldn't safely renew the connection's credential, so it stopped using it rather than risk ending your link. Relink the connection from the dashboard.
+
+**`503 connection_refresh_in_progress`**
+The credential is being renewed. Retry after a few seconds.
+
+**`400 invalid_request_error` on a Messages request**
+The request body set `billing_policy`, or wasn't a JSON object. Remove `billing_policy`: the connector always bills your linked organization.
+
+**A billing or spend error from Anthropic**
+Your Fly.io spend cap or your Claude organization's monthly limit was reached, or your Claude organization is billed through a cloud marketplace. Raise the cap in the Claude Console, or check how your organization pays Anthropic.
+
+**`403 forbidden`**
+The connector's access policy doesn't include the calling Sprite. See [Common errors](/concepts/connectors#common-errors) on the Connectors page. Requests to paths other than the [forwarded endpoints](#what-the-gateway-forwards) are also refused.
