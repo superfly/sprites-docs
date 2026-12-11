@@ -1,12 +1,12 @@
 ---
-title: Sprites 2 beta
+title: Sprites 2 overview
 sidebarTitle: "Overview"
-description: "Sprites 2 is the next version of Sprites, in public beta. Learn what's new, how it differs from Sprites 1, how to get access, and the limits that apply during the beta."
+description: "Sprites 2 is the next version of Sprites. Learn what's new, how it differs from Sprites 1, how to get access, and the limits that apply."
 ---
 
-<Warning>
-Sprites 2 is in public beta. Features and limits can change before general availability. The pages in this section apply only to Sprites 2. The rest of these docs describe Sprites 1.
-</Warning>
+<Note>
+The pages in this section apply only to Sprites 2. The rest of these docs describe Sprites 1.
+</Note>
 
 Sprites 2 is a new version of Sprites, rebuilt on new infrastructure. A Sprite is still a persistent Linux environment that sleeps when nothing is using it and wakes when work arrives. Sprites 2 adds per-service URLs, a private network between Sprites, forking from checkpoints, custom container images and finer control over tokens and outbound traffic.
 
@@ -27,7 +27,7 @@ Sprites 2 is a new version of Sprites, rebuilt on new infrastructure. A Sprite i
 
 If you already use Sprites 1, check these before you move work over:
 
-- **The API is different.** Sprites 2 has its own OpenAPI description at `https://api.sprites.dev/openapi.json?version=beta-2026-12-01`. Some Sprites 1 endpoints don't exist in Sprites 2, including `fs/read` and `fs/list`.
+- **The API is different.** Sprites 2 has its own OpenAPI description at `https://api.sprites.dev/openapi.json?version=2026-12-01`. Some Sprites 1 endpoints don't exist in Sprites 2, including `fs/read` and `fs/list`.
 - **No `/proxy` endpoint.** Use per-service URLs, or forward a local port with `ssh -L` for things like login flows that expect `localhost`.
 - **Memory is billed differently.** See [Pricing](#pricing).
 - **One root disk.** Each Sprite has one durable root disk. OS updates, installed software and your data all live on it. There's no separate data disk yet.
@@ -42,26 +42,46 @@ Sprites 2 isn't covered by our SOC 2 report or our EU data processing terms yet.
 </Warning>
 {/* Wording from the dashboard notice, ui-ex#7512; Matthew Braun, 4 Dec: the docs should mention it. Drop the EU part once Sprites 2 moves off hosted VictoriaMetrics or the subprocessor notice ends (about 1 Jan 2027). The SOC 2 part stays until Sprites 2 is in a SOC 2 report. */}
 
-Sprites 2 is opt-in during the beta. To join, click **Try the beta** at the top of the Sprites page in the Fly.io dashboard. This creates a new organization for Sprites 2, billed through your existing one, so you don't need to add a new card. Your existing organization and its Sprites don't change.
+Organizations that haven't used Sprites before start on Sprites 2, including older organizations creating their first Sprite. An organization that already uses Sprites creates new Sprites on Sprites 1 until an admin turns on Sprites 2 in its settings. You can also put Sprites 2 in a separate organization instead.
 
-Only organization admins see **Try the beta**. It doesn't show for organizations on the Free plan or for child organizations.
-{/* Jon, 2 Dec, #fly-sprites: offer shows to org admins with the opt-in flag; hidden for beta orgs, child orgs and Free plan orgs; org must be chargeable. Same-org option may ship; recheck this section before merge. */}
+### Turn on Sprites 2 in your organization
+
+In the Fly.io dashboard, open your organization's **Settings** page and click **Turn on Sprites 2** in the **Sprites** section. The card at the top of the organization's Sprites page has the same button. Only organization admins can do this.
+
+New Sprites in the organization are then created on Sprites 2. Your existing Sprites keep running where they are. You can switch new Sprites back to Sprites 1 at any time on the same page. A fork of a Sprites 2 Sprite is always a Sprites 2 Sprite, whichever version new Sprites use.
+
+One thing is permanent: new Sprites tokens for the organization use a new format that starts with `fm2_`. Tokens you already have keep working, except tokens limited to certain Sprites, which can't control Sprites 2 Sprites. Create a new token to replace those. To use a new token with a CLI, use the `sprite` CLI 2026-12-02 or later (check with `sprite --version`) or `fly sprites` in flyctl v0.5.20 or later. Older versions of the `sprite` CLI reject `fm2_` tokens.
+{/* sprite-env#1033 (fm2_ in `sprite auth setup --token` and `proxy --ssh`) first shipped in client-2026-12-02, the release channel's latest on 11 Dec. */}
+
+### Create a separate Sprites 2 organization
+
+To keep Sprites 2 apart from your existing organization, an admin can create a new organization for Sprites 2 from the card at the top of the Sprites page in the Fly.io dashboard. It's billed through your existing organization, so you don't need to add a new card. Your existing organization and its Sprites don't change.
+
+This option doesn't show for organizations on the Free plan, for child organizations, or once an organization creates its new Sprites on Sprites 2. It shows again if the organization switches new Sprites back to Sprites 1. If the organization already has a separate Sprites 2 organization, the card links to it instead.
+{/* ui-ex Sprites2Beta.card/3: none for beta, child and Free-plan orgs; admins only; orgs that fail the link checks see add-a-payment-method or contact-support instead. visible_sprites_2_beta_card/2 hides it while new_sprite_backend is compute_provider. Link label: "Create a Sprites 2 org" on main, "Or create a separate Sprites 2 org" after ui-ex#7846, so the copy doesn't name it. */}
 
 The new organization starts empty. It doesn't bring over your connectors or anything else from your existing organization.
 
 Use the new organization's slug and tokens for everything you do with Sprites 2.
 
-To use Sprites 2 through the API, send the `Sprites-Api-Beta: 2026-12-01` header with every request:
+### Organizations new to Sprites
+
+An organization that hasn't used Sprites before starts on Sprites 2, with nothing to turn on. Its Sprites tokens use the `fm2_` format from the start. To create new Sprites on Sprites 1 instead, an admin can choose Sprites 1 under **New sprites use** on the organization's **Settings** page. Tokens stay in the `fm2_` format.
+{/* sprites-api#2493: Organizations.new_organization_record/2 starts an org on Sprites 2 (and macaroon tokens) when its Sprites record is first created under sprites-2-ga. An org that already has a record never moves. */}
+
+### Use the API
+
+To use Sprites 2 through the API, send the `Sprites-Api-Version: 2026-12-01` header with every request. The older `Sprites-Api-Beta: 2026-12-01` header still works for existing scripts.
 
 {/* Jae, 30 Nov: send it on every request, even though the server currently responds without it. Don't document the Sprites-Api-Version/400 behavior: it's in the new router, which isn't fully switched over. */}
 
 ```bash
 curl -sS "https://api.sprites.dev/v1/sprites" \
   -H "Authorization: Bearer $SPRITES_TOKEN" \
-  -H "Sprites-Api-Beta: 2026-12-01"
+  -H "Sprites-Api-Version: 2026-12-01"
 ```
 
-## Limits during the beta
+## Limits
 
 | Limit | Value |
 |-------|-------|
@@ -117,7 +137,7 @@ To see the current list prices for your organization, run:
 ssh my-org@sprites.dev pricing
 ```
 
-## Not in the beta
+## Not yet available
 
 These aren't part of Sprites 2 yet:
 

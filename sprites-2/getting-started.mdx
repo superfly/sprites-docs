@@ -4,9 +4,9 @@ sidebarTitle: "Getting started"
 description: "Create your first Sprites 2 Sprite, run commands in it, open a shell and put a web app online, using SSH or the HTTP API."
 ---
 
-<Warning>
-Sprites 2 is in public beta. This page applies only to Sprites 2. For Sprites 1, see the [Quickstart](/quickstart).
-</Warning>
+<Note>
+This page applies only to Sprites 2. For Sprites 1, see the [Quickstart](/quickstart).
+</Note>
 
 This guide walks you through creating a Sprite, running a command in it, opening a shell, serving a web page and cleaning up. Every step shows both ways to control Sprites 2: SSH and the HTTP API.
 
@@ -14,7 +14,7 @@ This guide walks you through creating a Sprite, running a command in it, opening
 
 You need:
 
-- A Sprites 2 organization, created with **Try the beta**. See [Get access](/sprites-2/overview#get-access).
+- An organization that creates new Sprites on Sprites 2. Organizations new to Sprites start on Sprites 2. For an organization that already uses Sprites, turn on Sprites 2 in its settings or create a separate Sprites 2 organization. See [Get access](/sprites-2/overview#get-access).
 - An SSH client, for the SSH examples.
 - A token for your Sprites 2 organization, for the HTTP API examples. Create one in the Fly.io dashboard at `fly.io/dashboard/ORG/sprites`.
 
@@ -44,14 +44,14 @@ There are two SSH addresses:
 export SPRITES_TOKEN=...   # your organization token
 API=https://api.sprites.dev/v1
 AUTH="Authorization: Bearer $SPRITES_TOKEN"
-BETA="Sprites-Api-Beta: 2026-12-01"
+API_VERSION="Sprites-Api-Version: 2026-12-01"
 JSON="Content-Type: application/json"
 ```
 
-The full API is described in OpenAPI at `https://api.sprites.dev/openapi.json?version=beta-2026-12-01`.
+The full API is described in OpenAPI at `https://api.sprites.dev/openapi.json?version=2026-12-01`.
 
 <Warning>
-Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` describes the Sprites 1 API.
+Without `?version=2026-12-01`, `https://api.sprites.dev/openapi.json` describes the Sprites 1 API.
 </Warning>
 
 ## Create and use a Sprite
@@ -64,7 +64,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     ```
 
     ```bash HTTP API
-    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
       -d '{"name":"dev"}'
     ```
     </CodeGroup>
@@ -79,7 +79,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     ```
 
     ```bash HTTP API
-    curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$BETA" -H "$JSON" \
+    curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
       -d '{"argv":["/bin/sh","-lc","uname -a && pwd"]}'
     ```
     </CodeGroup>
@@ -127,7 +127,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     ```
 
     ```bash HTTP API
-    curl -sS "$API/sprites/dev" -H "$AUTH" -H "$BETA"
+    curl -sS "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION"
     ```
     </CodeGroup>
 
@@ -147,7 +147,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     ```
 
     ```bash HTTP API
-    curl -sS -X DELETE "$API/sprites/dev" -H "$AUTH" -H "$BETA"
+    curl -sS -X DELETE "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION"
     ```
     </CodeGroup>
 
@@ -167,7 +167,7 @@ ssh my-org@sprites.dev sprite create agent ghcr.io/acme/agent-env:1.4
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name":"agent","config":{"image_url":"ghcr.io/acme/agent-env:1.4"}}'
 ```
 </CodeGroup>
@@ -192,7 +192,7 @@ ssh my-org@sprites.dev sprite create agent ghcr.io/acme/agent-env:1.4 --image-au
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name":"agent","config":{"image_url":"ghcr.io/acme/agent-env:1.4","image_auth":"'"$IMAGE_AUTH"'"}}'
 ```
 </CodeGroup>
@@ -209,7 +209,7 @@ ssh my-org@sprites.dev sprite create box ghcr.io/acme/systemd-box:1.0 --init sys
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name":"box","config":{"image_url":"ghcr.io/acme/systemd-box:1.0","init":"systemd"}}'
 ```
 </CodeGroup>
@@ -257,5 +257,5 @@ When you pipe SSH control plane output into `jq`, use `ssh -T`. Forcing a termin
 
 ## Next steps
 
-- Read the [Sprites 2 overview](/sprites-2/overview) for limits and what's not in the beta yet.
+- Read the [Sprites 2 overview](/sprites-2/overview) for limits and what's not available yet.
 - Run `ssh docs@sprites.dev` for the complete Sprites 2 reference. You don't need an account.
