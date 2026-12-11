@@ -8,7 +8,7 @@ description: "Cap what one Sprites 2 Sprite can cost in a month."
 Spend limits work only on Sprites 2. A Sprites 1 Sprite can't have one.
 </Warning>
 
-A spend limit caps what one Sprite can cost in a month. When the Sprite reaches it, Sprites stops the Sprite. It stays stopped until an org admin raises or removes the limit, or the month ends.
+A spend limit caps what one Sprite can cost in a month. When the Sprite's spend hits the limit, the Sprite stops. It stays stopped until an org admin raises or removes the limit, or the month ends.
 
 ## What counts
 
@@ -73,7 +73,7 @@ fly sprites spend-limit remove dev    # remove the limit
 
 ## When a Sprite reaches its limit
 
-Sprites cold stops the Sprite. Its processes end and its memory is gone. Its disk stays.
+The Sprite cold stops. Its processes end and its memory is gone. Its disk stays.
 
 `GET /v1/sprites/{name}` and the JSON list show the Sprite as `cold`, with a `stop_reason`:
 
