@@ -51,7 +51,7 @@ The response is the Sprite as JSON. Its `spend_limit` field shows the limit and 
 }
 ```
 
-To remove the limit, send `{"spend_limit": null}`. Send `spend_limit` on its own: a request that combines it with other fields gets a `400`.
+To remove the limit, send `{"spend_limit": null}`. Send `spend_limit` on its own: a request that combines it with other fields gets a `400`. On a Sprites 1 Sprite, the request gets a `403` with "spend limits are not available here".
 
 ### In the dashboard
 
@@ -60,10 +60,12 @@ Open the Sprite's page in the Fly.io dashboard and enter the limit in US dollars
 ### With flyctl
 
 ```bash
-fly sprites limit set dev 50    # set a $50 limit
-fly sprites limit dev           # show the limit and this month's spend
-fly sprites limit remove dev    # remove the limit
+fly sprites spend-limit set dev 50    # set a $50 limit
+fly sprites spend-limit dev           # show the limit and this month's spend
+fly sprites spend-limit remove dev    # remove the limit
 ```
+
+`set` takes US dollars from 0.01 to 1000000, with up to 2 decimals for cents. `remove` also works as `clear`. `fly sprites list` and `fly sprites info` show a Sprite that its limit stopped as `stopped (spend limit)`.
 
 ## When a Sprite reaches its limit
 
@@ -76,7 +78,7 @@ Sprites cold stops the Sprite. Its processes end and its memory isn't kept. Its 
 "stop_reason": {"reason": "spend_limit", "at": "2026-12-09T18:10:00Z"}
 ```
 
-`stop_reason` is there only while the limit keeps the Sprite stopped, and `spend_limit.reached` is `true`. To see the stop as it happens, follow `GET /v1/changefeed` or the NDJSON list: their events carry `stop_reason` too.
+`stop_reason` is there only while the limit keeps the Sprite stopped, and `spend_limit.reached` is `true`. To see the stop as it happens, follow `GET /v1/changefeed` or the NDJSON list: the event for the stop carries the same `stop_reason`.
 
 While the Sprite is stopped:
 
