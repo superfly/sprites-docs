@@ -1,0 +1,111 @@
+---
+title: Spend limits
+sidebarTitle: "Spend limits"
+description: "Cap what one Sprites 2 Sprite can cost in a month."
+---
+
+<Warning>
+Spend limits work only on Sprites 2. A Sprites 1 Sprite can't have one.
+</Warning>
+
+A spend limit caps what one Sprite can cost in a month. When the Sprite's spend hits the limit, the Sprite stops. It stays stopped until an org admin raises or removes the limit, or the month ends.
+
+## What counts
+
+The limit is in US dollars at [list price](/sprites-2/overview#pricing), before credits, for the current month in UTC. CPU, memory, hot storage, storage requests and egress all count. Cold storage doesn't, so a stopped Sprite doesn't use up its limit.
+
+Sprites checks spend about every 5 minutes. A Sprite can go a few cents past its limit before it stops.
+
+## Set a limit
+
+Only org admins and tokens with full access to the organization can set, change or remove a limit.
+
+### With the API
+
+The examples use a Sprite named `dev` and these variables:
+
+```bash
+export SPRITES_TOKEN=...   # your organization token
+API=https://api.sprites.dev/v1
+AUTH="Authorization: Bearer $SPRITES_TOKEN"
+BETA="Sprites-Api-Beta: 2026-12-01"
+JSON="Content-Type: application/json"
+```
+
+Send `spend_limit` in a `PUT` to the Sprite. `amount_cents` is the limit in cents, from 1 to 100,000,000. This sets a $50 limit:
+
+```bash
+curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"spend_limit":{"amount_cents":5000}}'
+```
+
+The response is the Sprite. Its `spend_limit` field has the limit and an estimate of this month's spend:
+
+```json
+"spend_limit": {
+  "amount_cents": 5000,
+  "month_spend_cents": 1234,
+  "spend_estimated_at": "2026-12-09T18:05:00Z",
+  "reached": false,
+  "reached_at": null
+}
+```
+
+To remove the limit, send `{"spend_limit": null}`.
+
+Send `spend_limit` by itself. A request that changes other fields too gets a `400`. On a Sprites 1 Sprite, the request gets a `403` with "spend limits are not available here".
+
+### In the dashboard
+
+Open the Sprite's page in the Fly.io dashboard and enter a dollar amount on the **Spend limit** card.
+
+### With flyctl
+
+```bash
+fly sprites spend-limit set dev 50    # set a $50 limit
+fly sprites spend-limit dev           # show the limit and this month's spend
+fly sprites spend-limit remove dev    # remove the limit
+```
+
+`set` takes dollars, and cents work too: `50`, `12.50` and `0.01` are all valid. The highest limit is `1000000`. `clear` does the same as `remove`.
+
+`fly sprites list` and `fly sprites info` show a Sprite stopped by its limit as `stopped (spend limit)`.
+
+## When a Sprite reaches its limit
+
+The Sprite cold stops. Its processes end and its memory is gone. Its disk stays.
+
+`GET /v1/sprites/{name}` and the JSON list show the Sprite as `cold`, with a `stop_reason`:
+
+```json
+"status": "cold",
+"stop_reason": {"reason": "spend_limit", "at": "2026-12-09T18:10:00Z"}
+```
+
+`stop_reason` is there only while the limit keeps the Sprite stopped. For that whole time, `spend_limit.reached` is `true`.
+
+To catch the stop when it happens, watch `GET /v1/changefeed` or the NDJSON list. The stop event carries the same `stop_reason`.
+
+While the Sprite is stopped, exec, console, start and fork get a `403` with the code `sprite_spend_limit_reached`. The `message` says what the limit is and how to start the Sprite again:
+
+```json
+{
+  "status": 403,
+  "code": "sprite_spend_limit_reached",
+  "message": "This Sprite reached its spend limit of $50.00 for December 2026, so it is stopped. To start it now, an org admin can raise the limit above this month's spend, or remove the limit. Otherwise, it can start again on January 1.",
+  "amount_cents": 5000,
+  "month": "2026-12-01"
+}
+```
+
+Requests to the Sprite's URLs get a `503` "Sprite is unavailable". Visitors see nothing about billing.
+
+## Start the Sprite again
+
+The Sprite can start again after any of these:
+
+- An org admin raises the limit above this month's spend. Raising it to this month's spend or less keeps the Sprite stopped.
+- An org admin removes the limit.
+- A new month starts in UTC.
+
+None of them starts the Sprite. It starts on the next start, exec or request to one of its URLs.
