@@ -33,41 +33,13 @@
         "tab": "Sprite docs",
         "groups": [
           {
-            "group": "Getting Started",
+            "group": "Sprites",
             "pages": [
               "index",
-              "quickstart",
-              "working-with-sprites",
-              "keeping-sprites-running",
-              "sprite-maintenance"
-            ]
-          },
-          {
-            "group": "Sprites 2",
-            "pages": [
               "sprites-2/overview",
               "sprites-2/getting-started",
               "sprites-2/move-from-sprites-1",
               "sprites-2/automations"
-            ]
-          },
-          {
-            "group": "Concepts",
-            "pages": [
-              "concepts/checkpoints",
-              "concepts/connectors",
-              "concepts/link-agent-payments",
-              "concepts/lifecycle",
-              "concepts/networking",
-              "concepts/services"
-            ]
-          },
-          {
-            "group": "CLI Reference",
-            "pages": [
-              "cli/installation",
-              "cli/authentication",
-              "cli/commands"
             ]
           },
           {
@@ -82,6 +54,39 @@
               "integrations/cursor-cloud-agents",
               "integrations/cortex-code",
               "integrations/platform-integrations"
+            ]
+          },
+          {
+            "group": "Sprites 1 (legacy)",
+            "pages": [
+              {
+                "group": "Getting started",
+                "pages": [
+                  "quickstart",
+                  "working-with-sprites",
+                  "keeping-sprites-running",
+                  "sprite-maintenance"
+                ]
+              },
+              {
+                "group": "Concepts",
+                "pages": [
+                  "concepts/checkpoints",
+                  "concepts/connectors",
+                  "concepts/link-agent-payments",
+                  "concepts/lifecycle",
+                  "concepts/networking",
+                  "concepts/services"
+                ]
+              },
+              {
+                "group": "CLI reference",
+                "pages": [
+                  "cli/installation",
+                  "cli/authentication",
+                  "cli/commands"
+                ]
+              }
             ]
           }
         ]
