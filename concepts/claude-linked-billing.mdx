@@ -97,7 +97,7 @@ A Sprite can't change who pays. The gateway refuses a Messages request whose bod
 
 ## Spend caps and usage
 
-Usage appears in your Claude Console under **Linked platforms**. It's billed by Anthropic, not Fly.io, so it doesn't appear on your Fly.io invoice.
+Usage appears in your Claude Console under [**Linked platforms**](https://platform.claude.com/keys/linked-platforms). It's billed by Anthropic, not Fly.io, so it doesn't appear on your Fly.io invoice. An Admin or Billing member of your Claude organization can see the Fly.io link there, check its usage, change the spend cap, or unlink it.
 
 The spend cap you set for Fly.io on Claude's approval page counts usage at Anthropic's list prices. When that cap, or your Claude organization's own monthly spend limit, is reached, Anthropic refuses further requests with an error. Fly.io never pays for them instead, so plan for that error in long-running agents.
 
@@ -105,7 +105,7 @@ The spend cap you set for Fly.io on Claude's approval page counts usage at Anthr
 
 **Relink**: open the Claude connection in the dashboard and click **Relink**. Relinking removes the current link before Claude shows its approval page, so the dashboard asks you to confirm first. Your Sprite access settings stay the same after a relink. If you click **Continue with Claude** while a link already exists, the dashboard tells you to use Relink instead.
 
-**Unlink**: delete the connection from the dashboard, or unlink Fly.io from **Linked platforms** in the Claude Console. Either side ends it. Deleting your Sprites organization also unlinks your Claude organization, so it's free to link somewhere else.
+**Unlink**: delete the connection from the dashboard, or unlink Fly.io from [**Linked platforms**](https://platform.claude.com/keys/linked-platforms) in the Claude Console. Either side ends it. Deleting your Sprites organization also unlinks your Claude organization, so it's free to link somewhere else.
 
 ## Use an API key instead
 
@@ -119,13 +119,13 @@ If you need your own organization's data settings (ZDR, BAA, CMEK or an IP allow
 Your Sprites organization already has a Claude connection. Open it and use **Relink**.
 
 **"That Claude organization is already linked, maybe to another Fly.io organization."**
-A Claude organization can link to only one Sprites organization. Unlink Fly.io under **Linked platforms** in the Claude Console, then link again from here.
+A Claude organization can link to only one Sprites organization. Unlink Fly.io under [**Linked platforms**](https://platform.claude.com/keys/linked-platforms) in the Claude Console, then link again from here.
 
 **"Claude didn't link an organization."**
 The approval was cancelled, or the Claude account that approved isn't an Admin or Billing member of an eligible organization. See [Before you link](#before-you-link).
 
 **"We couldn't confirm that the link finished."**
-The approval went through on Claude's side, but Sprites didn't get a clear answer back. Check **Linked platforms** in the Claude Console before you try again. If Fly.io is listed but no connection shows in the dashboard, relink.
+The approval went through on Claude's side, but Sprites didn't get a clear answer back. Check [**Linked platforms**](https://platform.claude.com/keys/linked-platforms) in the Claude Console before you try again. If Fly.io is listed but no connection shows in the dashboard, relink.
 
 **"Another Claude link for this organization is finishing."**
 Someone else in your organization is linking at the same time. Wait a minute, then try again.
