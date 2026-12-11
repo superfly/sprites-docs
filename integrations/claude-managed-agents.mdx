@@ -502,7 +502,7 @@ A Sprite proxies a single internal HTTP port to its public URL, has a durable fi
 
 ## Clean up
 
-Each session gets its own `claude-agent-*` Sprite, and those Sprites outlive the session. An idle Sprite [pauses](/concepts/lifecycle), which stops compute billing, but its filesystem persists and keeps accruing storage cost until you delete it, so a busy environment builds up a fleet of paused Sprites. Reap each one once its session finishes, on the session-end webhook or with a periodic sweep, by calling [`DELETE /v1/sprites/{name}`](/api/sprites#delete-sprite); copy anything you need out of `/workspace` first (for example via the filesystem API), because deleting a Sprite deletes its checkpoints too.
+Each session gets its own `claude-agent-*` Sprite, and those Sprites outlive the session. An idle Sprite [pauses](/concepts/lifecycle), which stops compute billing, but its filesystem persists and keeps accruing storage cost until you delete it, so a busy environment builds up a fleet of paused Sprites. Reap each one once its session finishes, on the session-end webhook or with a periodic sweep, by calling [`DELETE /v1/sprites/{name}`](/api/sprites/delete-a-sprite); copy anything you need out of `/workspace` first (for example via the filesystem API), because deleting a Sprite deletes its checkpoints too.
 
 ## Troubleshooting
 
