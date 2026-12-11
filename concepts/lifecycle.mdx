@@ -3,6 +3,10 @@ title: Lifecycle and Persistence
 description: "How a Sprite moves from active to warm to cold, what survives each pause, how NVMe and object storage back its ext4 disk, and its 8 vCPU, 100 GB limits."
 ---
 
+import Sprites1Legacy from '/snippets/sprites-1-legacy.mdx';
+
+<Sprites1Legacy />
+
 A Sprite is not a server that runs until you turn it off. It runs while something is using it, pauses when nothing is, and wakes when work shows up again. Compute comes and goes. Your filesystem stays.
 
 This page is the mental model: when a Sprite is active, what happens when it pauses, what survives the pause, and how the storage underneath it works. The procedural details, the CLI commands, the full activity list, live on the pages linked throughout.
