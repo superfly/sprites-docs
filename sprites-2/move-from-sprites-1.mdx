@@ -154,14 +154,17 @@ The Sprite's URL is private to your organization until you make it public. See [
 
 ## Set the network policy again
 
-If the old Sprite limits its outbound traffic, set the same rules on the new one. Pass them as JSON:
+If the old Sprite limits its outbound traffic, set the same rules on the new one. This example allows the default list of common services plus `api.example.com`, and blocks everything else:
 
 ```bash
-ssh my-org@sprites.dev sprite network-policy set new --input-json '{"rules":[...]}'
+rules='{"rules":[{"include":"defaults"},{"domain":"api.example.com","action":"allow"}]}'
+ssh my-org@sprites.dev "sprite network-policy set new --input-json '$rules'"
 ```
 
-Adding rules to a Sprite that has none restarts it. Run `ssh docs@sprites.dev` for the rule format.
-{/* 11 Dec: syntax and restart behavior from ssh docs@sprites.dev (sprites-api lib/sprites/ssh/docs.ex); not run live. */}
+Keep the quotes as shown. SSH sends the command as one line, and Sprites splits it again, so the JSON needs the extra quotes to arrive intact. Check the result with `ssh my-org@sprites.dev sprite network-policy get new`.
+
+Adding rules to a Sprite that has none restarts it. Run `ssh docs@sprites.dev` for the rule format and the other lists you can include.
+{/* 11 Dec: tested live in a beta org. Without the variable and outer double quotes, set fails (the control plane re-splits the line with OptionParser.split and strips the JSON's quotes). With them, get returned both rules; example.com was then blocked and github.com (in defaults) still returned 200. Restart behavior is from ssh docs, not observed. */}
 
 ## Things that work differently
 
