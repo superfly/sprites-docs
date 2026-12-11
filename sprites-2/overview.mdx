@@ -74,6 +74,7 @@ curl -sS "https://api.sprites.dev/v1/sprites" \
 | Fork depth | 8 ancestors |
 | Live forks from one checkpoint | 10,000 |
 | Concurrent exec sessions | 32 for each Sprite |
+| Exec command run time | 30 seconds by default, up to 10 minutes with `timeout_ms` |
 | Suspend (saving memory) | Sprites with 16 GB of memory or less |
 | Token lifetime | 365 days at most |
 | Connector request body | 32 MB |
