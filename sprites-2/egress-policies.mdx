@@ -1,0 +1,177 @@
+---
+title: Egress policies
+sidebarTitle: "Egress policies"
+description: "Allow and deny outbound connections for each Sprite, enforced on the host, up to blocking all outbound traffic."
+---
+
+{/* Ported from s2docs content/features/network-egress-policy.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+
+A network policy controls where a Sprite can connect to on the internet. You write a list of allow and deny rules, and the host enforces them outside the Sprite, so nothing running inside can bypass them. This makes policies useful for AI agents and untrusted code.
+
+- With no rules (the default), a Sprite can reach the whole public internet.
+- With rules, only the domains you allow resolve and connect. Everything else is denied.
+
+You can block outbound access entirely, or restrict a Sprite to specific services and destinations. A Sprite forked from another one inherits the policy the source had when it was forked.
+
+The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+
+## Lock a Sprite down
+
+1. Look at the current policy:
+
+   <CodeGroup>
+   ```bash SSH
+   ssh my-org@sprites.dev sprite network-policy get dev
+   ```
+
+   ```bash HTTP API
+   curl -sS "$API/sprites/dev/policy/network" -H "$AUTH" -H "$BETA"
+   ```
+   </CodeGroup>
+
+2. Write your rules. Start from the curated defaults and add the APIs your workload uses:
+
+   ```json
+   {"rules": [
+     {"include": "defaults"},
+     {"domain": "api.example.com", "action": "allow"},
+     {"domain": "*.internal.example.com", "action": "allow"}
+   ]}
+   ```
+
+3. Apply the policy:
+
+   <CodeGroup>
+   ```bash SSH
+   policy='{"rules":[{"include":"defaults"},{"domain":"api.example.com","action":"allow"},{"domain":"*.internal.example.com","action":"allow"}]}'
+   ssh my-org@sprites.dev "sprite network-policy set dev --input-json '$policy'"
+   ```
+
+   ```bash HTTP API
+   curl -sS -X POST "$API/sprites/dev/policy/network" -H "$AUTH" -H "$BETA" -H "$JSON" \
+     -d '{"rules":[{"include":"defaults"},
+                   {"domain":"api.example.com","action":"allow"},
+                   {"domain":"*.internal.example.com","action":"allow"}]}'
+   ```
+   </CodeGroup>
+
+   <Note>
+   Adding the first rules to a Sprite, or removing all of them, cold-restarts it. Replacing one set of rules with another applies in place, but it closes every proxied connection, including WebSockets and gRPC streams the new rules still allow.
+   </Note>
+
+4. Test it. Check that an allowed domain works (`pypi.org` is in the `defaults` preset) and that anything else is refused:
+
+   ```bash
+   ssh my-org@sprites.dev "sprite exec dev 'curl -sS -o /dev/null -w \"%{http_code}\\n\" https://pypi.org/'"
+   ssh my-org@sprites.dev "sprite exec dev 'curl -sS https://example.org/ || echo blocked'"
+   ```
+
+   A denied HTTP or HTTPS request gets `403` with an `x-sprite-egress-error: policy_denied` header.
+
+To remove the policy and go back to unrestricted access:
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite network-policy delete dev
+```
+
+```bash HTTP API
+curl -sS -X DELETE "$API/sprites/dev/policy/network" -H "$AUTH" -H "$BETA"
+```
+</CodeGroup>
+
+## Write rules
+
+### Domain rules
+
+```json
+{"domain": "api.example.com", "action": "allow"}
+{"domain": "*.example.com", "action": "allow"}
+{"domain": "*", "action": "deny"}
+```
+
+- `*.example.com` matches `example.com` and all its subdomains.
+- `*` matches everything.
+- Exact names beat wildcards, and longer suffixes beat shorter ones. So you can deny `*.example.com` and still allow `api.example.com`.
+
+### Block all outbound access
+
+Any policy with rules denies whatever it doesn't allow, so a single deny-everything rule cuts the Sprite off from the internet:
+
+```bash
+policy='{"rules":[{"domain":"*","action":"deny"}]}'
+ssh my-org@sprites.dev "sprite network-policy set dev --input-json '$policy'"
+```
+
+### Curated presets
+
+`include` pulls in a maintained list of domains:
+
+| Preset | Covers |
+|---|---|
+| `ai-apis` | AI model APIs |
+| `package-registries` | Language package registries |
+| `os-packages` | OS package mirrors |
+| `source-hosting` | Source code hosting |
+| `container-registries` | Container registries |
+| `cloud-apis` | Cloud provider APIs |
+| `fly` | Fly.io |
+| `telemetry` | Telemetry endpoints |
+| `schemas` | Schema hosts |
+| `defaults` | All of the above |
+
+For a tight policy, include only the presets you need rather than `defaults`:
+
+```json
+{"rules": [
+  {"include": "package-registries"},
+  {"include": "ai-apis"}
+]}
+```
+
+### Method and path rules
+
+You can limit a domain rule to certain HTTP methods (`methods`) or paths (`paths`). `/a/b` matches exactly. `/a/*` matches `/a` and everything under it. This example allows Google APIs except PageSpeed Insights:
+
+```json
+{"rules": [
+  {"domain": "www.googleapis.com", "action": "allow"},
+  {"domain": "www.googleapis.com", "action": "deny", "paths": ["/pagespeedonline/*"]}
+]}
+```
+
+Path rules never see the query string. In testing, deny rules matched paths regardless of case, so `/PageSpeedOnline/...` was blocked too. On a host covered by a path rule, ambiguous paths are always refused: paths with `.` or `..` segments, `//`, `;`, `\`, or an encoded `/` or `\`.
+
+### Address rules for non-HTTP traffic
+
+Only DNS (port 53), HTTP (80) and HTTPS (443) go through the policy proxy. Everything else, including QUIC, is blocked unless an address rule allows it. For example, to reach an external Postgres database:
+
+```json
+{"address": "db.example.com", "protocol": "tcp", "port": 5432}
+```
+
+`address` takes a public IPv4 address, a CIDR or a DNS name. `protocol` is `tcp` or `udp` with a `port` (not 53), or `icmp` without one.
+
+<Warning>
+Address rule traffic goes out uninspected, bypassing domain and path rules, even on ports 80 and 443. A name on a shared CDN or cloud load balancer opens that address, and every service behind it, on that protocol and port.
+</Warning>
+
+## HTTPS inspection and certificates
+
+When a Sprite has rules, its HTTPS traffic is decrypted and re-signed with a certificate authority (CA) unique to that Sprite. This is how domain and path rules work for HTTPS. Sprites sets these environment variables for commands, services and shells:
+
+- `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO`, `PIP_CERT`, `AWS_CA_BUNDLE` and `CARGO_HTTP_CAINFO` point to `/.fly/run/egress/ca-bundle.pem`: the system CAs plus the Sprite's.
+- `NODE_EXTRA_CA_CERTS` points to `/.fly/run/egress/egress-ca.pem`: the Sprite's CA only.
+
+Most tools work without changes. Clients with their own trust store, such as a Java keystore or NSS, need `egress-ca.pem` imported. A cold start or host move brings a new CA. The files and variables follow it, but anything you imported by hand must be imported again.
+
+{/* The sudo and package manager certificate trust problem under strict policies was fixed 4 Dec in s2_host#336, so no workaround is documented here. */}
+
+## Know the limits
+
+- **A policy limits where a Sprite connects, not what data leaves.** Any allowed service that accepts uploads can carry data out. Some presets include such services: `source-hosting` accepts pushes and gists, and `cloud-apis` reaches every Cloud Storage bucket.
+- **Services that fetch URLs for you** effectively allow the whole internet. Presets leave out the ones we know of, such as PageSpeed Insights, but check any domain you allow.
+- **Certificate pinning and end-to-end mTLS** don't work through the proxy. Use an address rule for that traffic.
+- **IPv6 isn't supported**, and DNS answers only A records.
+- **VPN clients** such as Tailscale won't connect on domain rules.
+- A Sprite can't change its own policy. `sprite-env` inside it gets `403 network_policy_read_only`.

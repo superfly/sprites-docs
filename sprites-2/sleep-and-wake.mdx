@@ -1,0 +1,235 @@
+---
+title: How Sprites sleep and wake
+sidebarTitle: "Sleep and wake"
+description: "Let Sprites sleep between jobs and wake when work arrives. Learn what keeps a Sprite awake, how to tune the idle timeout, and how to stop, start and hold a Sprite awake."
+---
+
+{/* Ported from s2docs content/features/fast-creation-and-wake-up.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+
+{/* TODO(verify): Cut all start and wake timing claims from the source, since we don't publish latency figures: "P99 time from creating a Sprite to doing useful work is 5 seconds or less" (intro and "Good to know"), "Create Sprites in seconds" (summary), the "Time to wake" column in the states table ("About a second" for warm, "A few seconds" for cold), and "Waking from warm takes about a second; from cold, a few seconds." The beta spec's stop and start descriptions also say "about a second" and "a few seconds". */}
+
+You don't need to keep Sprites running in case work arrives. A Sprite goes to sleep when nothing is using it, and when a request, command or scheduled job arrives, it wakes up and gets to work. You pay for compute only while work is happening. See [Pricing](/sprites-2/overview#pricing).
+
+## How a Sprite sleeps and wakes
+
+A Sprite is always in one of these states:
+
+| HTTP status | SSH status | What it means |
+|-------------|------------|---------------|
+| `running` | `running` | Running, and billed as running. |
+| `warm` | `warm_stopped` | Stopped, but its runtime is kept on the host. |
+| `cold` | `stopped` | Stopped, and only the filesystem is kept. A Sprite that has never started is also `cold`. |
+| `error` | `error` | Something went wrong. See `last_error` on the Sprite. |
+| `deleting` | `deleting` | Being deleted. |
+
+{/* TODO(verify): the beta spec's SpriteRunningStatus also has `suspended` (auto_idle "suspend" and stop mode "suspend"). The source doesn't cover suspend, and its SSH status name isn't known, so it's left out of this table. */}
+
+The lifecycle goes like this:
+
+1. **Running.** The Sprite is doing work.
+2. **Idle.** Nothing has kept it awake for its idle timeout, 30 seconds by default.
+3. **Warm.** The host stops it but keeps its runtime ready.
+4. **Cold.** If the host later needs the capacity, the warm Sprite goes cold. Its disk is still fully preserved.
+5. **Wake.** The next request, exec or automation starts it again, from warm or cold.
+
+### What keeps a Sprite awake
+
+The idle timer counts from the last of these:
+
+- An exec or shell session that's still running, even if the client disconnected and could reconnect.
+- An open HTTP request, WebSocket or TCP connection to its URL or one of its services.
+- A [keep-awake lease](#hold-a-sprite-awake-for-a-while).
+
+<Note>
+Running services, background processes and log streams don't keep a Sprite awake. A web server sitting idle with no open connections goes to sleep, and it starts again automatically on the next request.
+</Note>
+
+### What wakes a Sprite
+
+- A request to its URL or to one of its services.
+- `sprite exec`, a shell or a file write.
+- An [automation](/sprites-2/automations) running.
+- `sprite start`, or a keep-awake lease.
+
+## Create, sleep and wake a Sprite
+
+The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+
+<Steps>
+  <Step title="Create a Sprite">
+    <CodeGroup>
+    ```bash SSH
+    ssh my-org@sprites.dev sprite create api
+    ```
+
+    ```bash HTTP API
+    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+      -d '{"name":"api"}'
+    ```
+    </CodeGroup>
+
+    The command returns once the Sprite is running. You can choose its resources when you create it:
+
+    <CodeGroup>
+    ```bash SSH
+    ssh my-org@sprites.dev sprite create worker ubuntu:24.04 --max-cpus 2 --max-ram-gb 4
+    ```
+
+    ```bash HTTP API
+    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+      -d '{"name":"worker","config":{"image_url":"ubuntu:24.04","max_cpus":2,"max_ram_gb":4}}'
+    ```
+    </CodeGroup>
+
+    {/* TODO(verify): config.image_url is not in the beta OpenAPI spec's SpriteConfig, though getting-started uses it. */}
+
+    <Note>
+    The first time you use a new image, pulling it can take minutes. To create Sprites from it quickly, prepare a Sprite once and [fork it](/sprites-2/forking).
+    </Note>
+
+    To create a Sprite that's ready to go but not running yet:
+
+    <CodeGroup>
+    ```bash SSH
+    ssh my-org@sprites.dev sprite create prepared --no-start
+    ```
+
+    ```bash HTTP API
+    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+      -d '{"name":"prepared","start":false}'
+    ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Let it go to sleep">
+    Do nothing. After 30 seconds without activity, it warm-stops. To check:
+
+    <CodeGroup>
+    ```bash SSH
+    ssh my-org@sprites.dev sprite get api
+    ```
+
+    ```bash HTTP API
+    curl -sS "$API/sprites/api" -H "$AUTH" -H "$BETA"
+    ```
+    </CodeGroup>
+
+    Look for `"status":"warm_stopped"` over SSH, or `"status":"warm"` over HTTP.
+  </Step>
+
+  <Step title="Wake it by using it">
+    Send it work. You don't need to start it first:
+
+    ```bash
+    ssh my-org@sprites.dev sprite exec api 'echo awake'
+    ```
+
+    Requests to its URL, file writes and automations wake it the same way.
+  </Step>
+</Steps>
+
+## Change the idle timeout
+
+`idle_timeout_ms` sets how long a Sprite waits before it sleeps, from `10000` (10 seconds) to `86400000` (24 hours):
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite update api --idle-timeout-ms 300000
+```
+
+```bash HTTP API
+curl -sS -X PUT "$API/sprites/api" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"config":{"idle_timeout_ms":300000}}'
+```
+</CodeGroup>
+
+<Note>
+Idle settings take effect at the Sprite's next cold start. A Sprite that's running or warm keeps its old policy until then.
+</Note>
+
+To stop a Sprite from sleeping at all, see [Keep a Sprite always on](/sprites-2/always-on).
+
+## Stop and start a Sprite yourself
+
+You can stop a Sprite yourself, for example when you know a job has finished.
+
+<CodeGroup>
+```bash SSH
+# Warm stop: keeps the runtime, so the next start is quicker.
+ssh my-org@sprites.dev sprite stop api
+
+# Cold stop: releases the runtime but keeps the filesystem.
+ssh my-org@sprites.dev sprite stop api --cold
+
+# Stop now, and start again automatically in 60 seconds.
+ssh my-org@sprites.dev sprite stop api --wake-after 60000
+
+# Start explicitly.
+ssh my-org@sprites.dev sprite start api
+```
+
+```bash HTTP API
+# Warm stop
+curl -sS -X POST "$API/sprites/api/stop" -H "$AUTH" -H "$BETA"
+
+# Cold stop
+curl -sS -X POST "$API/sprites/api/stop" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"cold":true}'
+
+# Stop now, and start again in 60 seconds
+curl -sS -X POST "$API/sprites/api/stop" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"wake_after_ms":60000}'
+
+# Start explicitly
+curl -sS -X POST "$API/sprites/api/start" -H "$AUTH" -H "$BETA"
+```
+</CodeGroup>
+
+A stop streams the current `sprite` record, then `sprite_status`, then `sprite_stopped`. In `sprite_stopped`, `status` is `warm_stopped` or `stopped`, and `mode` is `warm` or `cold`. A start streams one or more `sprite_status` events, then `sprite_resumed` (from warm) or `vm` (from cold).
+
+When a Sprite stops, each [service](/sprites-2/service-urls) gets its stop signal (SIGTERM by default) and up to 10 seconds to exit cleanly. You can raise that to 20 seconds. Other processes get SIGTERM and are killed once the services are done.
+
+## Hold a Sprite awake for a while
+
+To keep a Sprite up for a while without a connection open, take out a keep-awake lease. It holds the Sprite awake, and wakes it if it's stopped, for up to one hour:
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite keep-awake api --for 1h   # take a lease
+ssh my-org@sprites.dev sprite keep-awake api            # check it
+ssh my-org@sprites.dev sprite keep-awake api --release  # end it early
+```
+
+```bash HTTP API
+# Take a lease
+curl -sS -X POST "$API/sprites/api/keep-awake" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"duration_ms":3600000}'
+
+# Check it
+curl -sS "$API/sprites/api/keep-awake" -H "$AUTH" -H "$BETA"
+
+# End it early
+curl -sS -X DELETE "$API/sprites/api/keep-awake" -H "$AUTH" -H "$BETA"
+```
+</CodeGroup>
+
+A Sprite can also hold itself awake. Run this inside the Sprite:
+
+```bash
+sprite-env keep-awake --for 15m
+```
+
+Each lease replaces the previous one, so renew it before it ends if you need longer. When it ends, the normal idle timeout starts counting. An explicit stop also ends the lease.
+
+## Services and wake-up
+
+Registered services start again every time the Sprite wakes. If a request arrives while a service is still starting, it waits up to 60 seconds for the service to listen on its port. If the service never comes up, HTTP callers get `503 service_start_timeout` with a `Retry-After` header. To check whether a service is ready, run this inside the Sprite:
+
+```bash
+sprite-env service status http      # look for runtime.ready: true
+```
+
+## Good to know
+
+- A Sprite's filesystem is preserved across warm stops, cold stops and host moves, unless it uses an [ephemeral disk](/sprites-2/disks).
+- CPU and memory changes made with `sprite update` take effect at the next cold start.

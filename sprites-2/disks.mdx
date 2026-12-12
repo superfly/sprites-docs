@@ -1,0 +1,144 @@
+---
+title: Durable and ephemeral disks
+sidebarTitle: "Disks"
+description: "Keep state on a durable disk that checkpoints and forks, or use an ephemeral disk that resets on every cold start."
+---
+
+{/* Ported from s2docs content/features/durable-and-ephemeral-disks.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+
+Every Sprite has one root disk, and you choose its kind when you create the Sprite. Use a durable disk where state matters, and an ephemeral disk for scratch space. You can also prepare state on a durable Sprite and fork it into an ephemeral Sprite that resets to that prepared state every time.
+
+| | Durable (default) | Ephemeral |
+|---|---|---|
+| Survives stops, restarts and host moves | Yes | Only warm stops |
+| Checkpoint, restore and fork | Yes | No |
+| Default size | 100 GB | 20 GB |
+| Maximum size | 1,024 GB (1 TB) | 100 GB |
+| Storage | Durable storage | Fast storage local to the host (about 250 MB/s or more sequential writes) |
+| Cost | Billed as storage | Doesn't count toward storage |
+| Best for | State that matters | Scratch space, builds, throwaway jobs |
+
+See [Pricing](/sprites-2/overview#pricing) for storage rates.
+
+The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+
+## Durable disks
+
+Durable is the default. You don't need to do anything:
+
+```bash
+ssh my-org@sprites.dev sprite create api
+```
+
+You can set a size, up to 1,024 GB and no smaller than the image:
+
+```bash
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"name":"api","config":{"max_disk_gb":200}}'
+```
+
+Everything you write is kept across warm stops, cold stops, idle sleep and moves between hosts, and you can [checkpoint and fork](/sprites-2/forking) it.
+
+## Ephemeral disks
+
+An ephemeral disk uses fast storage local to the host, with roughly 250 megabytes per second (about 2 Gbit/s) or more of sustained sequential write throughput. In our tests it was several times faster than a durable disk when writing real (non-zero) data.
+
+An ephemeral disk is rebuilt from the image at every cold start. Its writes stay on the host running it and are never saved, so the data disappears when the Sprite is turned off. The Sprite itself isn't deleted. It keeps its name, config, services and URL. Only its disk starts over.
+
+### Create a scratch Sprite
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite create scratch --ephemeral-disk
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"name":"scratch","config":{"ephemeral_disk":true}}'
+```
+</CodeGroup>
+
+With a custom size, up to 100 GB:
+
+```bash
+ssh my-org@sprites.dev sprite create scratch --ephemeral-disk --max-disk-gb 50
+```
+
+Use it like any other Sprite:
+
+```bash
+ssh my-org@sprites.dev sprite exec scratch 'echo hello > /tmp/note && cat /tmp/note'
+```
+
+### When the disk resets
+
+| Event | Disk |
+|---|---|
+| Warm stop, including normal idle sleep | Kept |
+| Cold stop (`sprite stop --cold`) | Rebuilt |
+| Idle eviction from warm to cold | Rebuilt |
+| Host release or platform re-home | Rebuilt |
+
+<Warning>
+A warm Sprite can go cold whenever the host needs capacity, so never rely on ephemeral data surviving. Write anything you need to keep somewhere durable.
+</Warning>
+
+### Reset the disk on purpose
+
+A cold stop gives you a fresh disk on the next start:
+
+```bash
+ssh my-org@sprites.dev sprite stop scratch --cold
+```
+
+## Prepared state on an ephemeral disk
+
+Do the expensive setup once on a durable Sprite, then fork it into ephemeral Sprites that reset to the prepared state instead of the bare image.
+
+1. Prepare a durable Sprite:
+
+   ```bash
+   ssh my-org@sprites.dev sprite create builder
+   ssh my-org@sprites.dev sprite exec builder --timeout-ms 600000 \
+     'git clone https://github.com/acme/app.git && cd app && npm ci'
+   ```
+
+2. Checkpoint it:
+
+   ```bash
+   ssh my-org@sprites.dev checkpoint builder deps-ready
+   ```
+
+3. Fork it with an ephemeral disk:
+
+   <CodeGroup>
+   ```bash SSH
+   ssh my-org@sprites.dev fork builder deps-ready ci-runner --ephemeral-disk
+   ```
+
+   ```bash HTTP API
+   curl -sS -X POST "$API/sprites/builder/fork" -H "$AUTH" -H "$BETA" -H "$JSON" \
+     -d '{"id":"deps-ready","new_sprite_name":"ci-runner","ephemeral_disk":true}'
+   ```
+   </CodeGroup>
+
+4. Run your jobs in `ci-runner`. Every cold start rebuilds its disk from `deps-ready`, with dependencies already installed and none of the previous run's leftovers.
+
+The fork's disk is the source's size, so the source's `max_disk_gb` must be 100 or less. A larger source fails with `invalid_config`. The default durable disk is 100 GB, so a default Sprite qualifies.
+
+### Pinned checkpoints
+
+While an ephemeral fork exists, its checkpoint is pinned:
+
+- Retention keeps it.
+- Deleting it fails with `checkpoint_pinned` (HTTP 409).
+- It outlives the deletion of the Sprite it came from.
+
+Deleting the ephemeral fork releases the checkpoint.
+
+## Limits and rules
+
+- The disk kind and size are fixed at creation. Changing them fails with `ephemeral_disk_immutable` or `disk_size_immutable`.
+- A Sprite with an ephemeral disk can't be checkpointed, restored or forked. These requests fail with `ephemeral_disk` (HTTP 409), and its checkpoint list is empty.
+
+{/* Dropped from the source: "An SBD-runtime Sprite can't be the source of an ephemeral fork." SBD is a provider runtime that isn't documented for the beta. Restore if it becomes user-facing. */}

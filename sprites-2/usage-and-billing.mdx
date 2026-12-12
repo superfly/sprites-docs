@@ -1,0 +1,207 @@
+---
+title: Track usage and cost for each Sprite
+sidebarTitle: "Usage and billing"
+description: "Read each Sprite's CPU, memory, storage and network usage down to the second through the API, and turn it into an estimated cost."
+---
+
+{/* Ported from s2docs content/features/granular-billing.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+
+Sprites records how much CPU time and memory every Sprite uses, and you can query it through the API in intervals as short as one second. You get usage for each Sprite, not only one bill for your organization. That lets you see what each workload costs, attribute spend to your own customers, and bill your users on what they used.
+
+Reading usage never wakes a Sprite. Sprites you've deleted are still included while their history is kept.
+
+For the rates, see [Pricing](/sprites-2/overview#pricing).
+
+## What gets measured
+
+Each usage record, or bucket, contains:
+
+| Field | Meaning |
+|-------|---------|
+| `start`, `end` | Bucket boundaries in UTC. The last bucket may be shorter than the interval. |
+| `cpu_time_sec` | CPU time used, in seconds. |
+| `reserved_memory_byte_sec` | Memory in bytes, multiplied by time in seconds. For a Sprite with up to 16 GB, this is the memory it used. Above that, it's the memory you requested, for every second it runs. |
+| `hot_storage_byte_sec` | Bytes of the Sprite's data in the local cache, multiplied by seconds it was running. |
+| `storage_byte_sec` | Estimated stored bytes, including checkpoints and any saved suspend image, multiplied by seconds. |
+| `storage_write_requests` | Storage writes and listings. |
+| `storage_egress_bytes` | Bytes read back from storage. |
+| `network_ingress_bytes` | Bytes the Sprite received over the network. |
+| `network_egress_bytes` | Bytes the Sprite sent over the network. |
+| `sprite_ref` | The Sprite's reference, such as `default/worker`, when you ask about one Sprite or group by Sprite. |
+| `last_recorded_at` | The latest observation in the bucket, or `null`. |
+
+{/* Source listed only cpu_time_sec, reserved_memory_byte_sec, sprite_ref, start/end and last_recorded_at. Storage and network fields added from the beta spec's UsageBucket (it also has storage_read_requests, storage_delete_requests, storage_ingress_bytes, storage_request_attempts and suspend_storage_byte_sec, left out here). Mapping storage_write_requests and storage_egress_bytes to the overview's "storage writes and listings" and "storage egress" meters is mine. */}
+{/* TODO(verify): network_ingress_bytes and network_egress_bytes are in the beta spec, but the overview pricing table has no network rate. Confirm whether network traffic is billed or only reported. */}
+
+Missing observations count as zero usage. The response also has `partial`, which is `true` when the period includes the last few minutes, which may not be recorded yet, or when there were gaps in recording. Check it before you treat the totals as complete.
+
+## Query usage for each Sprite
+
+The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+
+<Steps>
+  <Step title="Create a usage-only token">
+    Use a separate token with only the `usage.read` privilege for usage queries and dashboards. Use your organization token only to create it:
+
+    ```bash
+    curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$BETA" -H "$JSON" \
+      -d '{"description":"usage dashboard","privileges":["usage.read"]}'
+    ```
+
+    Save the returned `token` in its own variable. The examples below send it as `Authorization: Bearer $USAGE_TOKEN`:
+
+    ```bash
+    export USAGE_TOKEN=...   # the token from the response
+    ```
+
+    <Note>
+    Don't set Sprite restrictions, such as `name_prefix` or `label`, on this token, even if you only plan to query one Sprite.
+    </Note>
+  </Step>
+
+  <Step title="Get your organization's total">
+    <CodeGroup>
+    ```bash SSH
+    ssh my-org@sprites.dev usage --start 2026-10-01T00:00:00Z --interval 1d
+    ```
+
+    ```bash HTTP API
+    curl -sS -G "$API/usage" -H "Authorization: Bearer $USAGE_TOKEN" -H "$BETA" \
+      --data-urlencode "start=2026-10-01T00:00:00Z" \
+      --data-urlencode "end=2026-10-02T00:00:00Z"
+    ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Break it down by Sprite">
+    <CodeGroup>
+    ```bash SSH
+    ssh my-org@sprites.dev usage --group-by sprite
+    ```
+
+    ```bash HTTP API
+    # Hourly usage for each Sprite
+    curl -sS -G "$API/usage" -H "Authorization: Bearer $USAGE_TOKEN" -H "$BETA" \
+      --data-urlencode "start=2026-10-01T00:00:00Z" \
+      --data-urlencode "end=2026-10-02T00:00:00Z" \
+      --data-urlencode "interval=1h" \
+      --data-urlencode "group_by=sprite"
+    ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Look at one Sprite">
+    <CodeGroup>
+    ```bash SSH
+    ssh my-org@sprites.dev usage worker --interval auto
+    ```
+
+    ```bash HTTP API
+    curl -sS -G "$API/usage/worker" -H "Authorization: Bearer $USAGE_TOKEN" -H "$BETA" \
+      --data-urlencode "interval=auto" \
+      --data-urlencode "start=2026-10-01T00:00:00Z" \
+      --data-urlencode "end=2026-10-02T00:00:00Z"
+    ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Find which Sprites had usage">
+    To list every Sprite, including deleted ones, that recorded usage in a period:
+
+    ```bash
+    curl -sS -G "$API/usage/filters/sprites" -H "Authorization: Bearer $USAGE_TOKEN" -H "$BETA" \
+      --data-urlencode "start=2026-10-01T00:00:00Z" \
+      --data-urlencode "end=2026-10-02T00:00:00Z"
+    ```
+
+    The response has `start`, `end` and a sorted `sprite_refs` list.
+  </Step>
+</Steps>
+
+## Query parameters
+
+| Parameter | Details |
+|-----------|---------|
+| `start` | Required for HTTP. ISO 8601 with a time zone, inclusive. The SSH command defaults to one day before `end`. |
+| `end` | Exclusive. Defaults to now. Must be after `start` and not in the future. |
+| `interval` | Leave it out for one total. Otherwise a duration such as `1s`, `5m`, `1h` or `1d` (at least one second), or `auto` to pick the shortest interval that fits. |
+| `group_by` | `sprite`, on `/usage`, for a breakdown by Sprite. |
+
+## Turn usage into cost
+
+To get your organization's list prices, in US dollars as decimal strings, run:
+
+```bash
+ssh my-org@sprites.dev pricing
+```
+
+This returns `cpu_price_per_hour`, `ram_price_per_gb_hour` (a GB is 10<sup>9</sup> bytes) and `storage_price_per_gb_month`. The estimated cost of CPU and memory is:
+
+```text
+cpu_time_sec / 3600 * cpu_price_per_hour
+  + reserved_memory_byte_sec / 1e9 / 3600 * ram_price_per_gb_hour
+```
+
+This is an estimate before plan credits. It leaves out storage, which bills separately. See [Pricing](/sprites-2/overview#pricing).
+
+{/* TODO(verify): `pricing` output field names come from the late-Oct SSH reference. Check them against the current command, and whether it now also returns hot storage, storage request and storage egress prices. */}
+{/* TODO(verify): the formula treats a GB as 10^9 bytes (from the SSH reference), but the beta spec describes reserved_memory_byte_sec as "configured GiB converted to bytes". Confirm which unit the $0.021875 per GB-hour rate uses. */}
+
+### Example: cost for each Sprite for yesterday
+
+```bash
+CPU=0.0385      # CPU price per hour, from `pricing`
+RAM=0.021875    # memory price per GB-hour, from `pricing`
+
+curl -sS -G "$API/usage" -H "Authorization: Bearer $USAGE_TOKEN" -H "$BETA" \
+  --data-urlencode "start=$(date -u -d yesterday +%Y-%m-%dT00:00:00Z)" \
+  --data-urlencode "end=$(date -u +%Y-%m-%dT00:00:00Z)" \
+  --data-urlencode "group_by=sprite" |
+jq -r --argjson cpu "$CPU" --argjson ram "$RAM" '
+  .usage[]
+  | [.sprite_ref,
+     ((.cpu_time_sec / 3600 * $cpu)
+      + (.reserved_memory_byte_sec / 1e9 / 3600 * $ram))]
+  | @tsv'
+```
+
+{/* Source example used CPU=0.07 and RAM=0.04. Replaced with the overview's Pricing rates. Keep these in sync with overview.mdx. */}
+
+<Tip>
+To attribute cost to customers, give each customer their own Sprite names, such as `cust-42-worker`, and usage for each Sprite becomes usage for each customer. Usage history is kept by Sprite reference, so reusing a name combines its history with the old Sprite's. Don't reuse names if you need clean records for each customer.
+</Tip>
+
+## Live usage from a running Sprite
+
+The queries above read recorded history. For a live sample from a running Sprite, or only its status if it's stopped:
+
+```bash
+ssh -T my-org@sprites.dev sprite usage dev --follow | jq
+```
+
+## Grafana dashboards
+
+The usage API works with Grafana's Infinity data source:
+
+1. Set the base URL and allowed host to `https://api.sprites.dev`.
+2. Use Bearer token authentication with your `usage.read` token.
+3. Add a custom header, `Sprites-Api-Beta`, with the value `2026-12-01`.
+4. Create a GET query with the URL `/v1/usage` and these parameters:
+   - `start` = `${__timeFrom:date:iso}`
+   - `end` = `${__timeTo:date:iso}`
+   - `interval` = `auto`
+5. Choose the JSON parser with the JQ backend, and set the root selector to `.usage`.
+6. Add `start` as a Time column, and `cpu_time_sec` and `reserved_memory_byte_sec` as Number columns.
+7. To split by Sprite, add `group_by=sprite` and a `sprite_ref` String column.
+
+{/* Step 3 (beta header) added in the port, per the "send the beta header on every request" rule. Not tested in Grafana. */}
+
+## Limits and errors
+
+{/* TODO(verify): the bucket and row limits, the rate limits and the error codes below are not in the beta OpenAPI spec. It lists 400, 403, 422 and 429 responses for /usage, without codes or numbers. */}
+
+- A query can return at most 1,000 time buckets and 10,000 rows. Past that, you get `422 usage_query_too_large`. Use `interval=auto`, a longer interval, a shorter period or a single Sprite.
+- Each organization can make 120 usage reads a minute and 8 at once, over HTTP and SSH combined. Past that, you get `429`.
+- A Sprite with no history gets `404 sprite_not_found`. A token without access gets `403`.
+- An interval under one second gets `400 invalid_interval`. A bad range, or a timestamp without a time zone, gets `400 invalid_time_range`.
+- With `group_by=sprite`, Sprites with no usage in the period appear with zero values.

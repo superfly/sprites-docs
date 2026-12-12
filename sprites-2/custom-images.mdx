@@ -1,0 +1,153 @@
+---
+title: Use your own container image
+sidebarTitle: "Custom images"
+description: "Create Sprites from a public or private container image, so your existing environments move over unchanged."
+---
+
+{/* Ported from s2docs content/features/bring-your-own-image.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+{/* TODO(verify): Jon, 7 Dec: limits, billing and lifecycle for custom images (pull size limit, how pulled images are stored and billed, how long they're kept) are still being decided. Don't add numbers until they're settled. */}
+
+By default, a Sprite starts from the Sprites base image: Ubuntu with a `sprite` user, `sudo` and common tools. You have two ways to change that:
+
+- **Customize the base image.** Start from the default, install your packages and software, and [checkpoint it as a template](/sprites-2/forking).
+- **Use your own image.** Start from any OCI (Docker) image, public or private, such as `ubuntu:24.04`, `python:3.12-slim` or your own `ghcr.io/acme/agent-env:1.4`.
+
+Sprites pulls your image once into a base image for your organization. From there it works like any other Sprite: you can checkpoint it and fork it. Your existing environments and packaging move into Sprites as they are.
+
+The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+
+## Create a Sprite from a public image
+
+The image needs an explicit tag, such as `:24.04`, or a digest, such as `@sha256:...`. A missing tag or `latest` is refused with `400 invalid_image_ref`. The image also needs a `linux/amd64` variant.
+
+{/* TODO(verify): config.image_url not in the beta OpenAPI spec (SpriteConfig has no image fields) */}
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite create worker ubuntu:24.04
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"name":"worker","config":{"image_url":"ubuntu:24.04"}}'
+```
+</CodeGroup>
+
+You can set resources at the same time:
+
+{/* TODO(verify): config.image_url not in the beta OpenAPI spec */}
+```bash
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" -d '{
+    "name": "agent-1", "labels": ["agent"],
+    "config": {"image_url": "ubuntu:24.04", "max_cpus": 4,
+               "max_ram_gb": 8, "max_disk_gb": 100}}'
+```
+
+The create call returns once the Sprite is running. The first time your organization uses an image, pulling it can take minutes. After that, the pulled image is reused.
+
+Check that it worked:
+
+```bash
+ssh my-org@sprites.dev sprite exec worker 'cat /etc/os-release && whoami'
+```
+
+<Note>
+Commands run as the image's default user: `sprite` in the base image, but usually root in other images, which also have no `sprite` user. Commands start in `/home/sprite` on the base image but in `/` on most other images, so use absolute paths.
+</Note>
+
+## Create a Sprite from a private image
+
+For an image in a private registry, pass the registry credentials as `image_auth`: the base64 of `USER:TOKEN` or `USER:PASSWORD`. That's the same `auth` value Docker keeps in `~/.docker/config.json`.
+
+```bash
+IMAGE_AUTH=$(printf '%s:%s' "$GHCR_USER" "$GHCR_TOKEN" | base64 | tr -d '\n')
+```
+
+Then create the Sprite:
+
+{/* TODO(verify): config.image_url and config.image_auth not in the beta OpenAPI spec */}
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite create agent-2 ghcr.io/acme/agent-env:1.4 --image-auth "$IMAGE_AUTH"
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" -d "$(jq -n \
+    --arg auth "$IMAGE_AUTH" '{name: "agent-2", config: {
+      image_url: "ghcr.io/acme/agent-env:1.4", image_auth: $auth,
+      max_disk_gb: 100}}')"
+```
+</CodeGroup>
+
+The credentials are used only to pull the image when the Sprite is created, and are never stored. The pulled image stays private to your organization.
+
+## Images that run systemd
+
+To run the image's systemd as the Sprite's init, so that `systemctl` and `journalctl` work, set `init`:
+
+{/* TODO(verify): config.init not in the beta OpenAPI spec */}
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite create box ghcr.io/acme/systemd-box:1.0 --init systemd
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"name":"box","config":{"image_url":"ghcr.io/acme/systemd-box:1.0","init":"systemd"}}'
+```
+</CodeGroup>
+
+| `init` | What runs |
+|--------|-----------|
+| `auto` (default) | systemd, when the image's command is systemd, such as `/sbin/init`. Otherwise the image's command, as a process. |
+| `systemd` | Always systemd. The start fails with `system_init_failed` if the image doesn't have it. |
+| `none` | Always the image's command, as a process. |
+
+You can change `init` later. The change takes effect at the Sprite's next cold start. See [Images that run systemd](/sprites-2/getting-started#images-that-run-systemd) in Get started with Sprites 2.
+
+## Reuse an image with a template
+
+The image is pulled once for your organization. To also skip your own setup steps every time, build a template from it:
+
+1. Create a Sprite from your image, as above.
+2. Add anything else it needs and register its services.
+3. Checkpoint it: `ssh my-org@sprites.dev checkpoint agent-2 ready`.
+4. Fork it for each workload: `ssh my-org@sprites.dev fork agent-2 ready job-17`.
+
+Forks start from the checkpoint and never pull the image again. See [Forking](/sprites-2/forking).
+
+## The image is fixed at creation
+
+You can't change a Sprite's image later. Changing `image_url` fails with `image_immutable`. To move to a new version of the image, create a new Sprite or build a new template.
+
+## When an image fails
+
+If the image can't be used, the create, or a later start, fails with one of these error codes, and the message says why:
+
+| Code | Meaning |
+|------|---------|
+| `invalid_image_ref` | The image reference isn't valid, has no tag, or uses `latest`. Use an explicit tag or a digest. |
+| `invalid_registry_auth` | `image_auth` is malformed, or the credentials are for a different registry than the image. |
+| `image_auth_failed` | The registry refused access. Check `image_auth`. Some registries, such as GHCR, also return this for a repository that doesn't exist. |
+| `image_not_found` | No such image or tag. |
+| `image_unsupported` | The image can't run as a Sprite, for example because it has no `linux/amd64` variant. |
+| `image_pull_size_exceeded` | The image is too large (HTTP 413). The message gives its size and the limit. |
+| `image_build_timeout` | Preparing the image took too long. |
+| `image_publish_failed` | The image couldn't be pulled or unpacked. |
+| `max_disk_gb_smaller_than_image` | `max_disk_gb` is smaller than the image. Raise it. |
+| `system_init_failed` | systemd didn't start. The message ends with systemd's last console lines. |
+
+If the create fails, no Sprite is created, and the error is in the create response. If an existing Sprite's image fails when it starts, the Sprite keeps the code in `last_error` and the message in `last_error_message`. Run `sprite get` to see them.
+
+## Run Docker inside a Sprite instead
+
+If you'd rather run containers than replace the base image, Docker works inside a Sprite. Run `dockerd` as a service so it survives stops, restores and forks. Inside the Sprite:
+
+{/* TODO(verify): `sprite-env services create` is from Kate's Oct reference; other pages use `sprite-env service register`. Check the current syntax. */}
+```bash
+sudo apt-get update && sudo apt-get install -y docker.io
+sprite-env services create dockerd --restart always -- sudo /usr/bin/dockerd
+sprite-env services start dockerd
+sudo docker run -d --restart unless-stopped --name web -p 8080:80 nginx:alpine
+```
+
+Images, containers and volumes live on the Sprite's filesystem, so checkpoints and forks include them.
