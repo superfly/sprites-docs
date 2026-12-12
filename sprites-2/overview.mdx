@@ -27,8 +27,13 @@ Sprites 2 is a new version of Sprites, rebuilt on new infrastructure. A Sprite i
 
 If you already use Sprites 1, check these before you move work over:
 
-- **The API is different.** Sprites 2 has its own OpenAPI description at `https://api.sprites.dev/openapi.json?version=2026-12-01`. Some Sprites 1 endpoints don't exist in Sprites 2, including `fs/read` and `fs/list`.
+- **The API is different.** Sprites 2 has its own OpenAPI description at `https://api.sprites.dev/openapi.json?version=2026-12-01`. Some Sprites 1 endpoints don't exist in Sprites 2, including `fs/read`, `fs/list` and `services/signal`. Without a version header, which is how the SDKs call them, they return a `409` error that names the endpoint. With the `2026-12-01` header, `fs/read` and `fs/list` return `404`, and `services/signal` still returns `409`.
 - **No `/proxy` endpoint.** Use per-service URLs, or forward a local port with `ssh -L` for things like login flows that expect `localhost`.
+- **The same SDKs work with both versions.** On Sprites 2, the Go, JavaScript, Python and Elixir SDKs create and manage Sprites, run commands, write files, and manage network policy, checkpoints and automations. Go, JavaScript and Python also manage services. Use the latest release of each SDK: older releases can't send more than 1 MiB of stdin in one write, and only the latest JavaScript, Python and Elixir releases have automation methods.
+  - These fail with a `409` error: reading, listing, moving, copying and deleting files; checking whether a file exists or getting its details; changing file permissions or owners; watching files or ports; signalling a service; the privileges and resources policies; health checks; and upgrading a Sprite. So do JavaScript's `appendFile` and Python's `touch` and directory creation, which call those endpoints. Use exec for that file work.
+  - The port-forwarding helpers start, but no connection through them reaches the Sprite. Use per-service URLs or `ssh -L` instead.
+  - Sending tens of megabytes of stdin in one write can still fail with `exec_stream_lost`. Copy large files with `scp` or SFTP.
+{/* 12 Dec (jphenow): ran each area of sprites-go, sprites-js, sprites-py and sprites-ex (lifecycle, exec, fs, services, proxy, policy, checkpoints, automations, upgrade) against a Sprites 2 Sprite in production. The 409s for the missing endpoints come from sprites-api#2672; the upgrade and health check 409s were already there. Stdin splits: sprites-go#79, sprites-js#68, sprites-py#65, sprites-ex#54 (2 MiB fixed in all four; at 40 MiB Go and Python still close with exec_stream_lost and Elixir with :closed, while JS passes; see sprites-api#2641). Automations: sprites-js#66, sprites-py#63, sprites-ex#52; Go has had them since v0.3.0. sprites-ex has no services API. Go ProxyPort and JS proxyPorts drop each connection when /proxy refuses the upgrade; sprites-ex proxy_port accepts and never answers (its acceptor casts sockets to itself), on Sprites 1 too. Go's Fs*Control methods and JS getControlConnection fail because /control stays 404; left out of the text since exec and fs calls fall back. Python mkdir raises once the 409s deploy (its exist_ok stat goes through fs/list, its .keep cleanup through fs/delete); drop that clause if sprites-py tolerates the 409. Name the minimum versions here once they ship. */}
 - **Memory is billed differently.** See [Pricing](#pricing).
 - **One root disk.** Each Sprite has one durable root disk. OS updates, installed software and your data all live on it. There's no separate data disk yet.
 {/* Chris, 30 Nov: no second disk natively; workaround is a separate data Sprite (rclone + service grant). Left out of the beta docs. */}
@@ -72,8 +77,6 @@ An organization that hasn't used Sprites before starts on Sprites 2, with nothin
 ### Use the API
 
 To use Sprites 2 through the API, send the `Sprites-Api-Version: 2026-12-01` header with every request. The older `Sprites-Api-Beta: 2026-12-01` header still works for existing scripts.
-
-{/* Jae, 30 Nov: send it on every request, even though the server currently responds without it. Don't document the Sprites-Api-Version/400 behavior: it's in the new router, which isn't fully switched over. */}
 
 ```bash
 curl -sS "https://api.sprites.dev/v1/sprites" \
