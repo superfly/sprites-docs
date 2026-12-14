@@ -55,6 +55,7 @@
             "pages": [
               "concepts/checkpoints",
               "concepts/connectors",
+              "concepts/claude-linked-billing",
               "concepts/link-agent-payments",
               "concepts/lifecycle",
               "concepts/networking",
