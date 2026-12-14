@@ -68,7 +68,7 @@ If the old Sprite has labels, add them when you create the new one. Repeat `--la
 ssh my-org@sprites.dev sprite create new --label web --label env:prod
 ```
 
-{/* 10 Dec (with the sprite CLI; recheck with fly sprites info): sprite info on Sprites 1 prints "Labels: ..." only when there are labels. A Sprites 2 Sprite created with --label web --label env:prod showed both. Size flags left out: Sprites 1 has no per-Sprite size to carry over, and Sprites 2 create keeps its resource defaults (ssh docs@sprites.dev). */}
+{/* 14 Dec: fly sprites info (v0.5.34) on a Sprites 1 Sprite printed URL and Auth; it prints Labels only when there are some (flyctl manage.go). 10 Dec, with the sprite CLI: sprite info on Sprites 1 prints "Labels: ..." only when there are labels. A Sprites 2 Sprite created with --label web --label env:prod showed both. Size flags left out: Sprites 1 has no per-Sprite size to carry over, and Sprites 2 create keeps its resource defaults (ssh docs@sprites.dev). */}
 
 ## Copy your files
 
