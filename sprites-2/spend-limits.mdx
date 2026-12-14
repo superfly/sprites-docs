@@ -12,7 +12,7 @@ A spend limit caps what one Sprite can cost in a month. When the Sprite's spend 
 
 ## What counts
 
-The limit is in US dollars at [list price](/sprites-2/overview#pricing), before credits, for the current month in UTC. CPU, memory, hot storage, storage requests and egress all count. Cold storage doesn't, so a stopped Sprite doesn't use up its limit.
+The limit is in US dollars at [list price](/sprites-2/overview#pricing), before credits, for the current month in UTC. CPU, memory, hot storage and storage requests count. Storage egress doesn't. Cold storage doesn't either, so a stopped Sprite doesn't use up its limit.
 
 Sprites checks spend about every 5 minutes. A Sprite can go a few cents past its limit before it stops.
 
