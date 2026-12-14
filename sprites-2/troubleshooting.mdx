@@ -128,10 +128,15 @@ A Sprite's URLs are private until you make them public. A private URL answers a 
 Sprites 2 runs only in Virginia (`iad`) for now, and you can't choose a region. Every request to a Sprite crosses to the US east coast and back, so expect more latency the farther you are.
 {/* overview.mdx Limits. Support theme from Ben J, 14 Dec (community 29290, 29332). */}
 
-## You can't start more Sprites
+## You can't start or create more Sprites
 
-Your organization can run a limited number of Sprites at once. When you reach it, starting or waking another Sprite fails with "Maximum concurrent sprites limit (N) reached for your organization." Stop Sprites you aren't using, or [contact support](https://fly.io/dashboard/support) to ask for a higher limit.
-{/* errors.ex org_limit_exceeded / max_active_sprites; plans.ex sets 10, 20 or 100 by plan. TODO(Jon; Sam is on PTO): is support the way to raise it at GA? A beta tester needed ~90. Don't publish the per-plan numbers until confirmed. */}
+By default, an organization can run 10 Sprites at once and create 10 Sprites a minute. Paid plans allow more. See [Limits](/sprites-2/overview#limits).
+
+- Past the running limit, starting or waking another Sprite fails with `429` and `org_limit_exceeded`: "Maximum concurrent sprites limit (N) reached for your organization." Stop Sprites you aren't using, or wait for one to go idle.
+- Past the create limit, creating a Sprite fails with `429` and `rate_limited`. Wait and try again.
+
+Both responses include a `Retry-After` header with the number of seconds to wait. To ask for a higher limit, [contact support](https://fly.io/dashboard/support).
+{/* Limits match #302's overview table (Jon, 14 Dec). Codes: sprites-api lib/sprites/provider_org.ex (org_limit_exceeded max_active_sprites; rate_limited sprite_creates_per_minute, with retry_ms), errors.ex message; plans.ex default plan 10 running, 10 creates a minute, paid plans higher. TODO(Jon): is support the way to raise a limit at GA, or only a plan change? A beta tester needed ~90. */}
 
 ## You can't reuse a name right after deleting a Sprite
 
@@ -151,7 +156,8 @@ Streamed responses report errors inside the stream, so check the last line. See 
 | `name_being_deleted` | A Sprite with that name is still being deleted | Retry in a few seconds |
 | `exec_timeout` | The command ran past its timeout | Raise `timeout_ms` or `--timeout-ms`, up to 600000 |
 | `exec_stream_lost` | The output stream was lost | Check whether the command is still running before you rerun it |
-| `org_limit_exceeded` | Your organization reached a limit, such as running Sprites | Stop Sprites you don't need, or contact support |
+| `org_limit_exceeded` | Your organization reached a limit, such as running Sprites | Stop Sprites you don't need, or wait for `Retry-After` |
+| `rate_limited` | Too many requests, such as Sprite creates, in a short time | Wait for `Retry-After`, then retry |
 | `service_not_running` | The service isn't running | Start it, or check its logs for why it stopped |
 | `service_unreachable` | Nothing accepted the connection on the service's port | Check that the service listens on the port it declares |
 | `sprite_start_failed` | The Sprite couldn't start on its host | Retry the request |
