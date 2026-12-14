@@ -1,0 +1,114 @@
+---
+title: Amp Orbs
+description: "Self-host Amp Orbs on Sprites: a guided installer deploys a dispatcher on one Fly Machine, and each Orb gets its own Sprite that sleeps when its thread is archived."
+---
+
+<Warning>
+This integration needs a [Sprites 2](/sprites-2/overview) organization. See [Get access](/sprites-2/overview#get-access).
+</Warning>
+
+[Amp Orbs](https://ampcode.com/docs/orbs) are the machines where an Amp thread runs its tools and keeps its working files. Amp lets you [self-host Orbs](https://ampcode.com/docs/orbs/self-hosted) on your own infrastructure. With [`superfly/amp-orbs-on-sprites`](https://github.com/superfly/amp-orbs-on-sprites), each Orb is a Sprite in your Fly.io organization. Archive a thread and its Sprite sleeps with its files; continue the thread and the same Sprite wakes up.
+
+## How it works
+
+Setup deploys a small dispatcher to one always-on Fly Machine. The dispatcher runs Amp's orb provider, which connects out to Amp and receives a job whenever a thread needs its Orb:
+
+| Amp thread | Sprite |
+|---|---|
+| Starts on the provider | A Sprite is created and Amp's bootstrap runs as a [service](/concepts/services) |
+| Archived | The service stops and the Sprite [pauses](/concepts/lifecycle) with its disk |
+| Continued | The same Sprite wakes and Amp reconnects |
+| Deleted | The Sprite is deleted |
+
+The Orb connects out to Amp; nothing connects inbound. The dispatcher holds a Sprites credential restricted to its own Sprites.
+
+## Before you begin
+
+You need:
+
+- macOS or Linux (Windows through WSL), with Git and **Node.js 22 or newer**.
+- A **Fly.io account** with a payment method on file. Setup can create the account.
+- A **Sprites 2 organization**.
+- An **Amp account**. Setup signs you in if needed.
+
+You don't need Docker, the Amp CLI, or any tokens copied by hand.
+
+## Set up
+
+<Steps>
+  <Step title="Run the installer">
+    ```bash
+    git clone https://github.com/superfly/amp-orbs-on-sprites.git
+    cd amp-orbs-on-sprites
+    ./setup
+    ```
+  </Step>
+  <Step title="Follow the prompts">
+    Setup asks you to connect your Fly.io account, choose the Sprites 2 organization and authorize Sprites, then pick a provider name and whether it belongs to you or an Amp workspace. Review the deployment and costs, and sign in to Amp if asked.
+
+    Setup creates the Amp provider, makes it your personal or workspace default, and deploys the dispatcher. Setting a workspace default requires a workspace admin.
+  </Step>
+  <Step title="Wait for the connection">
+    Wait for **Dispatcher connected to Amp.** Setup prints your Fly.io app and the provider name. You can close the terminal.
+  </Step>
+  <Step title="Start a thread">
+    Start a thread in Amp on the new provider and ask it to run `uname -m` and `id -un`. A working Orb returns `x86_64` and `user`.
+  </Step>
+</Steps>
+
+<Info>
+Setup makes the new provider your default for new threads. To switch back, choose another provider in [Amp Settings → Orbs](https://ampcode.com/settings/orbs).
+</Info>
+
+Keep the checkout, including its hidden `.state/` directory. Setup uses it to recognize your installation.
+
+## What runs in your account
+
+- One always-on **512 MB Fly Machine** and a **1 GB volume** for the dispatcher.
+- One Sprite per Orb.
+
+All of it is billed to the organization you chose. Archiving a thread lets its Sprite sleep but doesn't stop the dispatcher.
+
+## Maintain the installation
+
+| Task | Command |
+|---|---|
+| Check the connection or resume an interrupted setup | `./setup` |
+| Deploy a newer version | `git pull --ff-only && ./setup --rebuild` |
+| Replace the Sprite credential before it expires (90 days) | `./setup --rotate-credential --app YOUR_APP_NAME` |
+| Remove everything | `./setup --destroy --app YOUR_APP_NAME` |
+
+Setup warns on any run once the credential has fewer than 14 days left. Before `--destroy`, delete (not just archive) every thread that used the provider, so their Sprites are deleted; teardown refuses while any of them remain. Then delete the provider in Amp Settings → Orbs.
+
+## Limitations
+
+- Custom container images and Amp project snapshots aren't supported.
+- Desktop, portals and cold resume haven't been verified end to end. Commands, file persistence, warm sleep and resume, and deletion have been tested with real Orbs.
+- The agent has passwordless `sudo` on its own Sprite, so it can read its own Orb token and change anything on that Sprite.
+
+## Troubleshooting
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| Setup says Sprites access isn't ready | The organization isn't on Sprites 2 | Choose a Sprites 2 organization and rerun `./setup` |
+| Fly won't create the app | The organization has no payment method | Add billing details in the Fly.io dashboard, then rerun `./setup` |
+| New threads don't start Orbs | The dispatcher is down or its credential expired | Run `./setup` to check, and `--rotate-credential` if it reports expiry |
+
+For setup options and recovery, see the repository's [setup and recovery guide](https://github.com/superfly/amp-orbs-on-sprites/blob/main/docs/provisioning.md).
+
+## Related documentation
+
+<CardGroup cols={2}>
+  <Card title="Amp: Self-Hosted Orbs" icon="book-open" href="https://ampcode.com/docs/orbs/self-hosted">
+  Amp's reference for orb providers
+</Card>
+  <Card title="amp-orbs-on-sprites" icon="github" href="https://github.com/superfly/amp-orbs-on-sprites">
+  Source for the installer and dispatcher
+</Card>
+  <Card title="Sprites 2" icon="sparkles" href="/sprites-2/overview">
+  What's new in Sprites 2 and how to get access
+</Card>
+  <Card title="Lifecycle and Persistence" icon="layers" href="/concepts/lifecycle">
+  How a Sprite pauses, wakes, and keeps its filesystem
+</Card>
+</CardGroup>
