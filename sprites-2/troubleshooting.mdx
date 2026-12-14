@@ -30,7 +30,7 @@ ssh my-org@sprites.dev sprite exec dev --timeout-ms 300000 'npm ci'
 Over HTTP, add `"timeout_ms": 300000` to the request body. For work that runs longer than 10 minutes, run it as a [service](/sprites-2/getting-started) or keep the Sprite awake, as in the next section.
 {/* 11 Dec: tested live over SSH and HTTP (default kills at ~31s; 60000 ran a 35s command). */}
 
-## Background work stops when the Sprite goes idle
+## Background work stops or pauses when the Sprite goes idle
 
 A Sprite goes to sleep 30 seconds after the last thing that keeps it awake ends. These keep it awake:
 
@@ -38,7 +38,7 @@ A Sprite goes to sleep 30 seconds after the last thing that keeps it awake ends.
 - an open HTTP request, WebSocket or TCP connection to its URL or one of its services
 - a keep-awake hold
 
-Running services, background processes and log streams don't keep a Sprite awake. So a build you start in the background and then disconnect from stops when the Sprite sleeps.
+Running services, background processes and log streams don't keep a Sprite awake. So a build you start in the background and then disconnect from doesn't finish while the Sprite sleeps. By default, an idle Sprite is suspended, and the build carries on from where it was at the next wake. A Sprite that can't be suspended, such as one with a network policy, is warm-stopped instead, and the build is stopped.
 
 To keep a Sprite awake for a job, hold it awake for up to an hour, and renew the hold before it ends:
 
@@ -52,7 +52,7 @@ Inside the Sprite, `sprite-env keep-awake --for 30m` holds the Sprite itself.
 To change how long a Sprite waits before it sleeps, set `idle_timeout_ms` in its config, from 10 seconds to 24 hours. To keep it running until you stop it, set `auto_idle` to `false`. Both take effect at the Sprite's next cold start. Run `ssh docs@sprites.dev` and see "Idle, wake, and keep-awake" for the details.
 
 Sprites 2 doesn't have the Sprites 1 Tasks API (`/v1/tasks`). Use a keep-awake hold instead.
-{/* ssh docs IDLE, WAKE, AND KEEP-AWAKE: default idle 30 s, idle_timeout_ms 10000 to 86400000, lease up to 1 h, settings apply at next cold start; default idle action is suspend (warm stop if it can't). Beta tester hit the detached-build case on day one (Discourse 11314). */}
+{/* ssh docs IDLE, WAKE, AND KEEP-AWAKE: default idle 30 s, idle_timeout_ms 10000 to 86400000, lease up to 1 h, settings apply at next cold start; default idle action is suspend (warm stop if it can't; sprites-api#2674, v0.5.2, 14 Dec). Beta tester hit the detached-build case on day one (Discourse 11314). */}
 
 ## Large uploads fail with `exec_stream_lost`
 
