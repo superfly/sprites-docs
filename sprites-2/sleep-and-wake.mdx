@@ -17,20 +17,25 @@ A Sprite is always in one of these states:
 | HTTP status | SSH status | What it means |
 |-------------|------------|---------------|
 | `running` | `running` | Running, and billed as running. |
-| `warm` | `warm_stopped` | Stopped, but its runtime is kept on the host. |
+| `suspended` | `suspended` | Its processes are saved with their memory. The next start carries on where they were. |
+| `warm` | `warm_stopped` | Its processes are stopped, and it stays loaded on the host. The next start wakes it and starts its services again. |
 | `cold` | `stopped` | Stopped, and only the filesystem is kept. A Sprite that has never started is also `cold`. |
 | `error` | `error` | Something went wrong. See `last_error` on the Sprite. |
 | `deleting` | `deleting` | Being deleted. |
 
-{/* TODO(verify): the beta spec's SpriteRunningStatus also has `suspended` (auto_idle "suspend" and stop mode "suspend"). The source doesn't cover suspend, and its SSH status name isn't known, so it's left out of this table. */}
+{/* 14 Dec: rows follow jphenow's review and ssh docs START, STOP, AND SUSPEND (sprites-api lib/sprites/ssh/docs.ex). */}
 
 The lifecycle goes like this:
 
 1. **Running.** The Sprite is doing work.
 2. **Idle.** Nothing has kept it awake for its idle timeout, 30 seconds by default.
-3. **Warm.** The host stops it but keeps its runtime ready.
-4. **Cold.** If the host later needs the capacity, the warm Sprite goes cold. Its disk is still fully preserved.
-5. **Wake.** The next request, exec or automation starts it again, from warm or cold.
+3. **Suspended.** By default, the host suspends it: its processes are saved with their memory.
+4. **Warm.** A Sprite that can't be suspended, or that's set to warm-stop when idle, is warm-stopped instead. The host stops its processes but keeps it loaded, ready to start again.
+5. **Cold.** If the host later needs the capacity, a warm Sprite goes cold. Its disk is still fully preserved.
+6. **Wake.** The next request, exec or automation starts it again, from suspended, warm or cold.
+
+A suspended Sprite carries on where its processes were. A warm stop ends background processes and frees their memory, and the next wake starts the Sprite's services again. To warm-stop an idle Sprite instead of suspending it, create it with `--warm-when-idle` (HTTP: `"config": {"auto_idle": "warm"}`). A Sprite with a network policy, an ephemeral disk or more than 16 GiB of memory can't be suspended, and it warm-stops instead.
+{/* sprites-api#2674 (v0.5.2, 14 Dec) made suspend the idle default; jphenow's 14 Dec suggestion predates it and described warm stop as the default. ssh docs IDLE, WAKE, AND KEEP-AWAKE and START, STOP, AND SUSPEND. */}
 
 ### What keeps a Sprite awake
 
@@ -63,7 +68,7 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
     ```
 
     ```bash HTTP API
-    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
       -d '{"name":"api"}'
     ```
     </CodeGroup>
@@ -76,7 +81,7 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
     ```
 
     ```bash HTTP API
-    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
       -d '{"name":"worker","config":{"image_url":"ubuntu:24.04","max_cpus":2,"max_ram_gb":4}}'
     ```
     </CodeGroup>
@@ -95,14 +100,14 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
     ```
 
     ```bash HTTP API
-    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
       -d '{"name":"prepared","start":false}'
     ```
     </CodeGroup>
   </Step>
 
   <Step title="Let it go to sleep">
-    Do nothing. After 30 seconds without activity, it warm-stops. To check:
+    Do nothing. After 30 seconds without activity, it suspends. To check:
 
     <CodeGroup>
     ```bash SSH
@@ -110,11 +115,11 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
     ```
 
     ```bash HTTP API
-    curl -sS "$API/sprites/api" -H "$AUTH" -H "$BETA"
+    curl -sS "$API/sprites/api" -H "$AUTH" -H "$API_VERSION"
     ```
     </CodeGroup>
 
-    Look for `"status":"warm_stopped"` over SSH, or `"status":"warm"` over HTTP.
+    Look for `"status":"suspended"`. A Sprite that can't be suspended, or that's set to warm-stop when idle, shows `"status":"warm_stopped"` over SSH, or `"status":"warm"` over HTTP.
   </Step>
 
   <Step title="Wake it by using it">
@@ -138,7 +143,7 @@ ssh my-org@sprites.dev sprite update api --idle-timeout-ms 300000
 ```
 
 ```bash HTTP API
-curl -sS -X PUT "$API/sprites/api" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X PUT "$API/sprites/api" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"config":{"idle_timeout_ms":300000}}'
 ```
 </CodeGroup>
@@ -170,18 +175,18 @@ ssh my-org@sprites.dev sprite start api
 
 ```bash HTTP API
 # Warm stop
-curl -sS -X POST "$API/sprites/api/stop" -H "$AUTH" -H "$BETA"
+curl -sS -X POST "$API/sprites/api/stop" -H "$AUTH" -H "$API_VERSION"
 
 # Cold stop
-curl -sS -X POST "$API/sprites/api/stop" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites/api/stop" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"cold":true}'
 
 # Stop now, and start again in 60 seconds
-curl -sS -X POST "$API/sprites/api/stop" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites/api/stop" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"wake_after_ms":60000}'
 
 # Start explicitly
-curl -sS -X POST "$API/sprites/api/start" -H "$AUTH" -H "$BETA"
+curl -sS -X POST "$API/sprites/api/start" -H "$AUTH" -H "$API_VERSION"
 ```
 </CodeGroup>
 
@@ -202,14 +207,14 @@ ssh my-org@sprites.dev sprite keep-awake api --release  # end it early
 
 ```bash HTTP API
 # Take a lease
-curl -sS -X POST "$API/sprites/api/keep-awake" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites/api/keep-awake" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"duration_ms":3600000}'
 
 # Check it
-curl -sS "$API/sprites/api/keep-awake" -H "$AUTH" -H "$BETA"
+curl -sS "$API/sprites/api/keep-awake" -H "$AUTH" -H "$API_VERSION"
 
 # End it early
-curl -sS -X DELETE "$API/sprites/api/keep-awake" -H "$AUTH" -H "$BETA"
+curl -sS -X DELETE "$API/sprites/api/keep-awake" -H "$AUTH" -H "$API_VERSION"
 ```
 </CodeGroup>
 

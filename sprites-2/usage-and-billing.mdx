@@ -44,7 +44,7 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
     Use a separate token with only the `usage.read` privilege for usage queries and dashboards. Use your organization token only to create it:
 
     ```bash
-    curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$BETA" -H "$JSON" \
+    curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
       -d '{"description":"usage dashboard","privileges":["usage.read"]}'
     ```
 
@@ -66,7 +66,7 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
     ```
 
     ```bash HTTP API
-    curl -sS -G "$API/usage" -H "Authorization: Bearer $USAGE_TOKEN" -H "$BETA" \
+    curl -sS -G "$API/usage" -H "Authorization: Bearer $USAGE_TOKEN" -H "$API_VERSION" \
       --data-urlencode "start=2026-10-01T00:00:00Z" \
       --data-urlencode "end=2026-10-02T00:00:00Z"
     ```
@@ -81,7 +81,7 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
 
     ```bash HTTP API
     # Hourly usage for each Sprite
-    curl -sS -G "$API/usage" -H "Authorization: Bearer $USAGE_TOKEN" -H "$BETA" \
+    curl -sS -G "$API/usage" -H "Authorization: Bearer $USAGE_TOKEN" -H "$API_VERSION" \
       --data-urlencode "start=2026-10-01T00:00:00Z" \
       --data-urlencode "end=2026-10-02T00:00:00Z" \
       --data-urlencode "interval=1h" \
@@ -97,7 +97,7 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
     ```
 
     ```bash HTTP API
-    curl -sS -G "$API/usage/worker" -H "Authorization: Bearer $USAGE_TOKEN" -H "$BETA" \
+    curl -sS -G "$API/usage/worker" -H "Authorization: Bearer $USAGE_TOKEN" -H "$API_VERSION" \
       --data-urlencode "interval=auto" \
       --data-urlencode "start=2026-10-01T00:00:00Z" \
       --data-urlencode "end=2026-10-02T00:00:00Z"
@@ -109,7 +109,7 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
     To list every Sprite, including deleted ones, that recorded usage in a period:
 
     ```bash
-    curl -sS -G "$API/usage/filters/sprites" -H "Authorization: Bearer $USAGE_TOKEN" -H "$BETA" \
+    curl -sS -G "$API/usage/filters/sprites" -H "Authorization: Bearer $USAGE_TOKEN" -H "$API_VERSION" \
       --data-urlencode "start=2026-10-01T00:00:00Z" \
       --data-urlencode "end=2026-10-02T00:00:00Z"
     ```
@@ -153,7 +153,7 @@ This is an estimate before plan credits. It leaves out storage, which bills sepa
 CPU=0.0385      # CPU price per hour, from `pricing`
 RAM=0.021875    # memory price per GB-hour, from `pricing`
 
-curl -sS -G "$API/usage" -H "Authorization: Bearer $USAGE_TOKEN" -H "$BETA" \
+curl -sS -G "$API/usage" -H "Authorization: Bearer $USAGE_TOKEN" -H "$API_VERSION" \
   --data-urlencode "start=$(date -u -d yesterday +%Y-%m-%dT00:00:00Z)" \
   --data-urlencode "end=$(date -u +%Y-%m-%dT00:00:00Z)" \
   --data-urlencode "group_by=sprite" |
@@ -185,7 +185,7 @@ The usage API works with Grafana's Infinity data source:
 
 1. Set the base URL and allowed host to `https://api.sprites.dev`.
 2. Use Bearer token authentication with your `usage.read` token.
-3. Add a custom header, `Sprites-Api-Beta`, with the value `2026-12-01`.
+3. Add a custom header, `Sprites-Api-Version`, with the value `2026-12-01`.
 4. Create a GET query with the URL `/v1/usage` and these parameters:
    - `start` = `${__timeFrom:date:iso}`
    - `end` = `${__timeTo:date:iso}`
