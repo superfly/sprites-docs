@@ -85,7 +85,8 @@ curl -sS "https://api.sprites.dev/v1/sprites" \
 
 | Limit | Value |
 |-------|-------|
-| Default size | 8 CPUs, 4 GB RAM, 100 GB disk |
+| Default size | 8 CPUs, 8 GB RAM, 100 GB disk |
+{/* sprites-api#2674 (v0.5.2, 14 Dec): default RAM 4096 to 8192 MB (@default_compute_ram_mb); ssh docs "max_ram_gb ... Default 8". */}
 | Maximum size | 16 vCPUs, 32 GB RAM |
 | Durable root disk | Up to 1 TB |
 | Ephemeral disk | Up to 100 GB |
