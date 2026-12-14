@@ -1,7 +1,7 @@
 ---
 title: Troubleshoot Sprites 2
 sidebarTitle: "Troubleshooting"
-description: "Fix common Sprites 2 problems: SSH sign-in, commands that time out, Sprites that go to sleep, large uploads, tokens, the OpenAPI description, private URLs, limits and error codes, and how to get help."
+description: "Fix common Sprites 2 problems: SSH sign-in, commands that time out, Sprites that go to sleep, large uploads, the sprite CLI, tokens, the OpenAPI description, private URLs, limits and error codes, and how to get help."
 ---
 
 {/* Draft, 14 Dec. Sources: sprites-api lib/sprites/errors.ex (public error messages), lib/sprites/ssh/docs.ex (ssh docs@sprites.dev), live tests 9 to 11 Dec in a beta org, and the first beta replies (Discourse 11314, with Chris's answers). */}
@@ -65,11 +65,18 @@ scp big-file.tgz dev--default--my-org@sprites.dev:/tmp/big-file.tgz
 `exec_stream_lost` means the output stream was lost, not that the command failed. The command may still be running, or may have finished.
 {/* jphenow, 11 Dec (sprites-docs#303 review): scp and SFTP intact at 5 MB to 2 GB; exec stdin failed at 200 MB every time (sprites-api#2641). */}
 
-## `sprite file push` and `sprite file pull` fail
+## The `sprite` CLI fails
 
-The `sprite` CLI's file commands don't work with Sprites 2 Sprites, and fail with errors such as `directory /tmp does not exist`. Use one of these instead:
+The `sprite` CLI doesn't work with Sprites 2. Once your organization has Sprites 2, it can't reach any of the organization's Sprites, including Sprites 1 Sprites. It fails with errors such as `authentication failed` or `directory /tmp does not exist`. Use `fly sprites` in flyctl v0.5.34 or later instead:
 
-- For files up to 16 MiB, use `fly sprites file push` and `fly sprites file pull` in flyctl v0.5.34 or later. A larger push fails with `HTTP 413`.
+```bash
+fly sprites console -s dev
+fly sprites exec -s dev -- ls -la
+```
+
+To copy files:
+
+- For files up to 16 MiB, use `fly sprites file push` and `fly sprites file pull`. A larger push fails with `HTTP 413`.
 - For larger files, use `scp` or SFTP to the Sprite's address, `NAME--default--my-org@sprites.dev`.
 
 ```bash
@@ -78,11 +85,11 @@ scp big-file.tgz dev--default--my-org@sprites.dev:/tmp/big-file.tgz
 ```
 
 Files you push with `fly sprites file push` belong to root, so changing or deleting them inside the Sprite takes `sudo`. The Sprites 1 `fs/read` and `fs/list` endpoints don't exist in Sprites 2.
-{/* 14 Dec, tested live from a Mac: fly v0.5.34 pushed and pulled a small file intact (root:root); 150 MB push got HTTP 413 (ssh docs "Files": fs/write is at most 16 MiB). sprite CLI 2026-12-02: push "directory /tmp does not exist", pull "file does not exist". flyctl#6066. Root ownership: drop the sudo sentence once s2_host#408 deploys (see sprites-docs#311). */}
+{/* Jae, 14 Dec (#fly-sprites): the sprite CLI won't be updated for Sprites 2 (Sprites 1 bug fixes only); a converted org needs flyctl even for its Sprites 1 Sprites (sprite CLI 2026-12-02 got 401 "authentication failed" there). 14 Dec, tested live from a Mac: fly v0.5.34 pushed and pulled a small file intact (root:root); 150 MB push got HTTP 413 (ssh docs "Files": fs/write is at most 16 MiB). sprite CLI 2026-12-02: push "directory /tmp does not exist", pull "file does not exist". flyctl#6066. Root ownership: drop the sudo sentence once s2_host#408 deploys (see sprites-docs#311). */}
 
 ## A token or CLI is rejected
 
-- **The `sprite` CLI rejects your token.** Sprites 2 tokens start with `fm2_`. Use the `sprite` CLI 2026-12-02 or later (check with `sprite --version`), or `fly sprites` in flyctl v0.5.20 or later.
+- **The `sprite` CLI rejects your token.** Sprites 2 tokens start with `fm2_`, and the `sprite` CLI doesn't support Sprites 2. Use `fly sprites` instead, as in the previous section.
 - **A token works with Sprites 1 Sprites but not Sprites 2 Sprites.** Tokens limited to certain Sprites can't control Sprites 2 Sprites. Create a new token to replace it.
 - **API requests behave like Sprites 1.** Send the `Sprites-Api-Version: 2026-12-01` header with every request. See [Use the API](/sprites-2/overview#use-the-api).
 
