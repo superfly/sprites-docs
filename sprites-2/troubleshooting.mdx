@@ -1,0 +1,128 @@
+---
+title: Troubleshoot Sprites 2
+sidebarTitle: "Troubleshooting"
+description: "Fix common Sprites 2 problems: SSH sign-in, commands that time out, Sprites that go to sleep, large uploads, tokens, limits and error codes, and how to get help."
+---
+
+{/* Draft, 14 Dec. Sources: sprites-api lib/sprites/errors.ex (public error messages), lib/sprites/ssh/docs.ex (ssh docs@sprites.dev), live tests 9 to 11 Dec in a beta org, and the first beta replies (Discourse 11314, with Chris's answers). */}
+
+Start here when something in Sprites 2 doesn't work the way you expect. For the complete reference, run `ssh docs@sprites.dev`. You don't need an account.
+
+## SSH says "Connection closed"
+
+The first time you use an SSH key with Sprites 2, you approve it in your browser. Until then, `scp` and commands over SSH fail with "Connection closed". Run this once and follow the prompt:
+
+```bash
+ssh my-org@sprites.dev
+```
+
+After that, the key works for that organization without asking again.
+{/* 9 Dec: non-interactive SSH with an unapproved key fails fast (sprites-api lib/sprites/ssh/channel.ex pending_auth_fail_fast). */}
+
+## A command stops after 30 seconds
+
+A command run with `sprite exec` or the exec API is stopped after 30 seconds, and the response ends with an `exec_timeout` error. Set a longer timeout, up to 600000 ms (10 minutes):
+
+```bash
+ssh my-org@sprites.dev sprite exec dev --timeout-ms 300000 'npm ci'
+```
+
+Over HTTP, add `"timeout_ms": 300000` to the request body. For work that runs longer than 10 minutes, run it as a [service](/sprites-2/getting-started) or keep the Sprite awake, as in the next section.
+{/* 11 Dec: tested live over SSH and HTTP (default kills at ~31s; 60000 ran a 35s command). */}
+
+## Background work stops when the Sprite goes idle
+
+A Sprite goes to sleep 30 seconds after the last thing that keeps it awake ends. These keep it awake:
+
+- an exec or shell session that's still running
+- an open HTTP request, WebSocket or TCP connection to its URL or one of its services
+- a keep-awake hold
+
+Running services, background processes and log streams don't keep a Sprite awake. So a build you start in the background and then disconnect from stops when the Sprite sleeps.
+
+To keep a Sprite awake for a job, hold it awake for up to an hour, and renew the hold before it ends:
+
+```bash
+ssh my-org@sprites.dev sprite keep-awake dev --for 1h
+ssh my-org@sprites.dev sprite keep-awake dev --release
+```
+
+Inside the Sprite, `sprite-env keep-awake --for 30m` holds the Sprite itself.
+
+To change how long a Sprite waits before it sleeps, set `idle_timeout_ms` in its config, from 10 seconds to 24 hours. To keep it running until you stop it, set `auto_idle` to `false`. Both take effect at the Sprite's next cold start. Run `ssh docs@sprites.dev` and see "Idle, wake, and keep-awake" for the details.
+
+Sprites 2 doesn't have the Sprites 1 Tasks API (`/v1/tasks`). Use a keep-awake hold instead.
+{/* ssh docs IDLE, WAKE, AND KEEP-AWAKE: default idle 30 s, idle_timeout_ms 10000 to 86400000, lease up to 1 h, settings apply at next cold start; default idle action is suspend (warm stop if it can't). Beta tester hit the detached-build case on day one (Discourse 11314). */}
+
+## Large uploads fail with `exec_stream_lost`
+
+Piping a large file into `sprite exec` can fail with `exec_stream_lost`. In testing, uploads up to about 100 MB worked and 200 MB failed every time. Copy large files with `scp` or SFTP to the Sprite's own address instead:
+
+```bash
+scp big-file.tgz dev--default--my-org@sprites.dev:/tmp/big-file.tgz
+```
+
+`exec_stream_lost` means the output stream was lost, not that the command failed. The command may still be running, or may have finished.
+{/* jphenow, 11 Dec (sprites-docs#303 review): scp and SFTP intact at 5 MB to 2 GB; exec stdin failed at 200 MB every time (sprites-api#2641). */}
+
+## `sprite file push` and `sprite file pull` fail
+
+They don't work with Sprites 2 Sprites, and fail with errors such as `directory /tmp does not exist`. Use `scp` or SFTP to the Sprite's address, `NAME--default--my-org@sprites.dev`. The Sprites 1 `fs/read` and `fs/list` endpoints don't exist in Sprites 2 either.
+
+## A token or CLI is rejected
+
+- **The `sprite` CLI rejects your token.** Sprites 2 tokens start with `fm2_`. Use the `sprite` CLI 2026-12-02 or later (check with `sprite --version`), or `fly sprites` in flyctl v0.5.20 or later.
+- **A token works with Sprites 1 Sprites but not Sprites 2 Sprites.** Tokens limited to certain Sprites can't control Sprites 2 Sprites. Create a new token to replace it.
+- **API requests behave like Sprites 1.** Send the `Sprites-Api-Version: 2026-12-01` header with every request. See [Use the API](/sprites-2/overview#use-the-api).
+
+## Creating a Sprite from inside a Sprite returns `403`
+
+A Sprite can create, fork or control other Sprites only through a service grant that allows it. Without one, `sprite-env sprite create` returns `403`. Run `ssh docs@sprites.dev` and see "Service grants" to set one up.
+{/* TODO(verify): Chris's 5 Dec answer (Discourse 11314) uses service_name "sprite.create" with source.labels_all; that service name isn't in ssh docs as of 14 Dec, so the page points to ssh docs instead of giving the command. */}
+
+## Connector calls return `404`
+
+Inside a Sprites 2 Sprite, call the connector gateway at `http://sprite.internal/v1/gateway` instead of `https://api.sprites.dev/v1/gateway`. The rest of the path stays the same. For example, list the connectors the Sprite can use:
+
+```bash
+curl -sS http://sprite.internal/v1/gateway/list
+```
+{/* 10 Dec: tested in a test org; the api.sprites.dev URL returned 404 from a Sprites 2 Sprite. */}
+
+## You can't start more Sprites
+
+Your organization can run a limited number of Sprites at once. When you reach it, starting or waking another Sprite fails with "Maximum concurrent sprites limit (N) reached for your organization." Stop Sprites you aren't using, or [contact support](https://fly.io/dashboard/support) to ask for a higher limit.
+{/* errors.ex org_limit_exceeded / max_active_sprites; plans.ex sets 10, 20 or 100 by plan. TODO(Jon; Sam is on PTO): is support the way to raise it at GA? A beta tester needed ~90. Don't publish the per-plan numbers until confirmed. */}
+
+## You can't reuse a name right after deleting a Sprite
+
+A delete finishes a second or two after it reports success. Until then, the Sprite still shows in `sprite list`, and creating a new Sprite with the same name fails with `name_being_deleted`. Wait a few seconds and try again.
+{/* sprites-api#2640 (jphenow, 11 Dec). Drop this section once it's fixed. */}
+
+## Common error codes
+
+Streamed responses report errors inside the stream, so check the last line. See [Check responses for errors](/sprites-2/getting-started#check-responses-for-errors).
+
+| Code | What it means | What to do |
+|------|---------------|------------|
+| `unauthorized` | The token is missing, wrong or expired | Check the token and that it's for this organization |
+| `forbidden` | The token doesn't allow this action | Use a token that allows it, or ask an admin |
+| `not_found` | No Sprite, checkpoint or other resource with that name | Check the name with `sprite list` |
+| `already_exists` | A Sprite with that name exists | Pick another name, or delete the old Sprite first |
+| `name_being_deleted` | A Sprite with that name is still being deleted | Retry in a few seconds |
+| `exec_timeout` | The command ran past its timeout | Raise `timeout_ms` or `--timeout-ms`, up to 600000 |
+| `exec_stream_lost` | The output stream was lost | Check whether the command is still running before you rerun it |
+| `org_limit_exceeded` | Your organization reached a limit, such as running Sprites | Stop Sprites you don't need, or contact support |
+| `service_not_running` | The service isn't running | Start it, or check its logs for why it stopped |
+| `service_unreachable` | Nothing accepted the connection on the service's port | Check that the service listens on the port it declares |
+| `sprite_start_failed` | The Sprite couldn't start on its host | Retry the request |
+| `storage_busy` | Storage on the Sprite's host is busy | Retry shortly |
+| `operation_timeout` | The host didn't answer in time | The operation may have run, so check the Sprite's state before you retry |
+| `ephemeral_disk` | The Sprite's disk is ephemeral | Ephemeral Sprites can't be checkpointed, restored or forked |
+| `compute_provider_not_enabled` | Sprites 2 isn't turned on for this organization | See [Get access](/sprites-2/overview#get-access) |
+{/* Meanings paraphrase public_message_for_code in sprites-api lib/sprites/errors.ex (14 Dec). */}
+
+## Get help
+
+Report problems through the [Fly.io support portal](https://fly.io/dashboard/support). When an error includes a `request_id`, include it in your report.
+{/* TODO(Scott C or Jon, since Sam is on PTO): confirm the support portal is where all Sprites 2 users go after GA (beta orgs got portal access in ui-ex#7383, tickets labeled sprites-2-beta in ui-ex#7425), and add any top ticket themes since the beta opened as sections above. */}
