@@ -1,7 +1,7 @@
 ---
 title: Troubleshoot Sprites 2
 sidebarTitle: "Troubleshooting"
-description: "Fix common Sprites 2 problems: SSH sign-in, commands that time out, Sprites that go to sleep, large uploads, tokens, limits and error codes, and how to get help."
+description: "Fix common Sprites 2 problems: SSH sign-in, commands that time out, Sprites that go to sleep, large uploads, tokens, the OpenAPI description, private URLs, limits and error codes, and how to get help."
 ---
 
 {/* Draft, 14 Dec. Sources: sprites-api lib/sprites/errors.ex (public error messages), lib/sprites/ssh/docs.ex (ssh docs@sprites.dev), live tests 9 to 11 Dec in a beta org, and the first beta replies (Discourse 11314, with Chris's answers). */}
@@ -75,6 +75,17 @@ They don't work with Sprites 2 Sprites, and fail with errors such as `directory 
 - **A token works with Sprites 1 Sprites but not Sprites 2 Sprites.** Tokens limited to certain Sprites can't control Sprites 2 Sprites. Create a new token to replace it.
 - **API requests behave like Sprites 1.** Send the `Sprites-Api-Version: 2026-12-01` header with every request. See [Use the API](/sprites-2/overview#use-the-api).
 
+## The OpenAPI description shows Sprites 1 endpoints
+
+Without a version, `https://api.sprites.dev/openapi.json` describes the Sprites 1 API. Ask for the Sprites 2 version:
+
+```bash
+curl -sS 'https://api.sprites.dev/openapi.json?version=2026-12-01'
+```
+
+The beta address, with `?version=beta-2026-12-01`, still works. There's no document at `/v1/openapi.json`, so that returns `404`.
+{/* sprites-api api/lib/sprites_api/versions.ex: the default is the oldest version (2026-01-09); checked live 14 Dec (no version: 2026-01-09, 39 paths; 2026-12-01 and beta-2026-12-01: 58 paths). /v1/openapi.json came from an early beta page (community 29282). */}
+
 ## Creating a Sprite from inside a Sprite returns `403`
 
 A Sprite can create, fork or control other Sprites only through a service grant that allows it. Without one, `sprite-env sprite create` returns `403`. Run `ssh docs@sprites.dev` and see "Service grants" to set one up.
@@ -88,6 +99,16 @@ Inside a Sprites 2 Sprite, call the connector gateway at `http://sprite.internal
 curl -sS http://sprite.internal/v1/gateway/list
 ```
 {/* 10 Dec: tested in a test org; the api.sprites.dev URL returned 404 from a Sprites 2 Sprite. */}
+
+## A private URL returns `401` or asks you to sign in
+
+A Sprite's URLs are private until you make them public. A private URL answers a browser signed in to your organization, or a request that sends `Authorization: Bearer TOKEN` with an organization token that allows `proxy` on the Sprite. Use a token for calls from scripts, Fly Machines or other services. To open the URL to anyone, run `ssh my-org@sprites.dev sprite update dev --public`. Run `ssh docs@sprites.dev` and see "Public and private URLs" for the details.
+{/* ssh docs PUBLIC AND PRIVATE URLS; sprites-api lib/sprites/sprite_url_authorization.ex (browser access: admins by default, or org_users). Support theme from Ben J, 14 Dec (community 29273, 29274 ask for caller identity and narrower access; those are feature requests, not covered here). */}
+
+## Requests to a Sprite are slow from outside North America
+
+Sprites 2 runs only in Virginia (`iad`) for now, and you can't choose a region. Every request to a Sprite crosses to the US east coast and back, so expect more latency the farther you are.
+{/* overview.mdx Limits. Support theme from Ben J, 14 Dec (community 29290, 29332). */}
 
 ## You can't start more Sprites
 
@@ -125,4 +146,4 @@ Streamed responses report errors inside the stream, so check the last line. See 
 ## Get help
 
 Report problems through the [Fly.io support portal](https://fly.io/dashboard/support). When an error includes a `request_id`, include it in your report.
-{/* TODO(Scott C or Jon, since Sam is on PTO): confirm the support portal is where all Sprites 2 users go after GA (beta orgs got portal access in ui-ex#7383, tickets labeled sprites-2-beta in ui-ex#7425), and add any top ticket themes since the beta opened as sections above. */}
+{/* Support portal confirmed by Ben J (support team), 14 Dec. His top themes: OpenAPI, private URLs and region are covered above. Open: storage egress on fork (TODO: Jon or billing), MCP settings (see the Fly MCP work), secrets (not a Sprites 2 feature; Sam suggested connectors, community 29276). */}
