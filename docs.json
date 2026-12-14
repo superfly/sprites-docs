@@ -80,6 +80,7 @@
               "integrations/claude-managed-agents",
               "integrations/gemini-managed-agents",
               "integrations/cursor-cloud-agents",
+              "integrations/devin-outposts",
               "integrations/cortex-code",
               "integrations/platform-integrations"
             ]
