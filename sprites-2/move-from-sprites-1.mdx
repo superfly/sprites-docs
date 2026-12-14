@@ -59,13 +59,13 @@ fly sprites exec -o my-org -s old -- apt-mark showmanual
 ## Create the new Sprite
 
 ```bash
-ssh my-org@sprites.dev sprite create new
+fly sprites create -o my-org new
 ```
 
 If the old Sprite has labels, add them when you create the new one. Repeat `--label` for each label:
 
 ```bash
-ssh my-org@sprites.dev sprite create new --label web --label env:prod
+fly sprites create -o my-org new --label web --label env:prod
 ```
 
 {/* 14 Dec: fly sprites info (v0.5.34) on a Sprites 1 Sprite printed URL and Auth; it prints Labels only when there are some (flyctl manage.go). 10 Dec, with the sprite CLI: sprite info on Sprites 1 prints "Labels: ..." only when there are labels. A Sprites 2 Sprite created with --label web --label env:prod showed both. Size flags left out: Sprites 1 has no per-Sprite size to carry over, and Sprites 2 create keeps its resource defaults (ssh docs@sprites.dev). */}
@@ -89,9 +89,7 @@ Pack the files into one archive on the old Sprite, download it, then unpack it i
    gzip -t sprite-home.tgz && echo "archive OK"
    ```
 
-   <Warning>
-   Use `fly sprites file pull` to download the archive. Streaming a large archive out through `exec` can fail partway.
-   </Warning>
+   `fly sprites file pull` is the most reliable way to download the archive.
    {/* 9 Dec: with CLI rc48, large sprite exec output on Sprites 1 was cut short with exit 0. 11 Dec (jphenow, CLI 2026-12-02): no silent truncation; at 30 MB, 11 of 15 runs exited 1 with "cannot resume output at byte 0" (sprite-env#1153). sprite file pull of 40 MB intact 3 of 3. 14 Dec: switched to fly sprites (see Before you begin); the exec streaming evidence is from the sprite CLI. 14 Dec, tested live with fly v0.5.34 from a Mac: exec tar on a Sprites 1 Sprite in a converted org, fly sprites file pull of the archive, then exec --stdin into a new Sprites 2 Sprite; 50 files and a 50 MB file arrived intact. */}
 
 1. Upload the archive to the new Sprite and unpack it into a separate directory:
@@ -158,13 +156,14 @@ The Sprite's URL is private to your organization until you make it public. See [
 If the old Sprite limits its outbound traffic, set the same rules on the new one. This example allows the default list of common services plus `api.example.com`, and blocks everything else:
 
 ```bash
-rules='{"rules":[{"include":"defaults"},{"domain":"api.example.com","action":"allow"}]}'
-ssh my-org@sprites.dev "sprite network-policy set new --input-json '$rules'"
+echo '{"rules":[{"include":"defaults"},{"domain":"api.example.com","action":"allow"}]}' |
+  fly sprites network-policy set -o my-org -s new --file -
 ```
 
-Keep the quotes as shown. SSH sends the command as one line, and Sprites splits it again, so the JSON needs the extra quotes to arrive intact. Check the result with `ssh my-org@sprites.dev sprite network-policy get new`.
+Check the result with `fly sprites network-policy show -o my-org -s new`.
 
-Adding rules to a Sprite that has none restarts it. Run `ssh docs@sprites.dev` for the rule format and the other lists you can include.
+Adding rules to a Sprite that has none restarts it. `fly sprites` asks before it does that; pass `--yes` to skip the question. Run `ssh docs@sprites.dev` for the rule format and the other lists you can include.
+{/* 14 Dec (jphenow): fly v0.5.34 against a Sprites 2 Sprite: create --label web --label env:prod (info showed both labels); network-policy set --file - --yes then show listed the defaults preset and the allow rule; checkpoint create --comment before-switch. Also: fly sprites exec passed 5 MB of random bytes through intact (same sha256), so the old exec streaming problem was the sprite CLI's. */}
 {/* 11 Dec: tested live in a beta org. Without the variable and outer double quotes, set fails (the control plane re-splits the line with OptionParser.split and strips the JSON's quotes). With them, get returned both rules; example.com was then blocked and github.com (in defaults) still returned 200. Restart behavior is from ssh docs, not observed. */}
 
 ## Things that work differently
@@ -180,6 +179,6 @@ Adding rules to a Sprite that has none restarts it. Run `ssh docs@sprites.dev` f
 
 When the new Sprite works:
 
-1. Create a checkpoint of it so you have a starting point to go back to: `ssh my-org@sprites.dev checkpoint new before-switch`.
+1. Create a checkpoint of it so you have a starting point to go back to: `fly sprites checkpoint create -o my-org -s new --comment before-switch`.
 1. Point anything that used the old Sprite's URL at the new one.
 1. Delete the old Sprite when you no longer need it: `fly sprites destroy -o my-org old`. Its checkpoints are deleted with it.
