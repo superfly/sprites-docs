@@ -21,6 +21,8 @@ There's no automatic way to move a Sprite from Sprites 1 to Sprites 2. You creat
 
 Read [How Sprites 2 differs from Sprites 1](/sprites-2/overview#how-sprites-2-differs-from-sprites-1) before you start. If your code calls the Sprites API, it needs changes too.
 
+To have a coding agent, such as Claude Code, do the move for you, see [Move with an agent](#move-with-an-agent).
+
 ## Choose an organization for the new Sprite
 
 You can create the new Sprite in the same organization as the old one, or in a separate Sprites 2 organization. See [Get access](/sprites-2/overview#get-access).
@@ -182,3 +184,55 @@ When the new Sprite works:
 1. Create a checkpoint of it so you have a starting point to go back to: `fly sprites checkpoint create -o my-org -s new --comment before-switch`.
 1. Point anything that used the old Sprite's URL at the new one.
 1. Delete the old Sprite when you no longer need it: `fly sprites destroy -o my-org old`. Its checkpoints are deleted with it.
+
+## Move with an agent
+
+A coding agent, such as Claude Code, can follow this guide for you. Run it on your own machine, with flyctl logged in and your SSH key approved for Sprites 2, as in [Before you begin](#before-you-begin). Paste this prompt and replace `OLD_NAME`, `NEW_NAME` and `MY_ORG`:
+
+```text
+Move my Sprites 1 Sprite to a new Sprites 2 Sprite. Follow the guide at
+https://docs.fly.io/sprites/sprites-2/move-from-sprites-1.md and these rules.
+
+Old Sprite (Sprites 1): OLD_NAME
+New Sprite (Sprites 2): NEW_NAME
+Organization: MY_ORG (for a separate Sprites 2 org, use its slug for the new Sprite)
+
+Rules:
+- Use `fly sprites` (flyctl v0.5.34 or later) for both Sprites. Don't use the
+  `sprite` CLI: it can't reach Sprites in an org that has Sprites 2.
+- Never change, stop or delete the old Sprite. It keeps running until I switch.
+- Ask me before anything that restarts the new Sprite, makes a URL public,
+  or deletes files.
+- Don't print secrets, tokens or the contents of .env files.
+
+Steps:
+1. Check `fly version` is v0.5.34 or later and `fly auth whoami` works.
+   Check SSH with `ssh MY_ORG@sprites.dev sprite list`. If it says
+   "Connection closed", stop and ask me to run `ssh MY_ORG@sprites.dev`
+   once to approve my key.
+2. Inventory the old Sprite: `fly sprites info`, the services
+   (`sprite-env services list`), packages (`apt-mark showmanual`), and
+   anything in my home directory that looks like an app. Show me a short
+   summary and a plan before you create anything.
+3. Create the new Sprite with the same labels. Copy files the way the
+   guide does: tar on the old Sprite, `fly sprites file pull`, check with
+   `gzip -t`, upload with scp, and unpack into ~/from-sprites-1. Leave out
+   caches I can rebuild. Then move the app directories into place, but not
+   old dotfiles.
+4. Install the packages the new Sprite is missing. Replace any
+   /.sprite/languages/... paths with plain command names (Sprites 2 uses mise).
+5. Create the same services with the same names, ports and commands.
+   Check they run with `sprite-env services list`.
+6. If my code calls connectors, change https://api.sprites.dev/v1/gateway
+   to http://sprite.internal/v1/gateway, and show me each change.
+7. If the old Sprite has a network policy or a public URL, tell me, and
+   set them on the new Sprite only after I say yes.
+8. Test the new Sprite: hit its URL or run the app's own checks. Report what
+   works and what doesn't.
+9. When I confirm it works, create a checkpoint:
+   `fly sprites checkpoint create -o MY_ORG -s NEW_NAME --comment before-switch`.
+   Don't delete the old Sprite. Tell me the command, and I'll run it myself.
+```
+
+The agent asks before it restarts the new Sprite, makes a URL public or deletes files, and it never changes the old Sprite. Check its plan before you let it go on.
+{/* Draft, 14 Dec. Jon's idea (14 Dec, #fly-sprites). UNTESTED: run it end to end against a fresh Sprites 1 Sprite (switch an org's "New sprites use" to Sprites 1, create one, switch back) before merging. Also check the step 1 SSH check and that the .md URL resolves after the GA stack merges. */}
