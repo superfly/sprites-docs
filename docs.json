@@ -87,13 +87,24 @@
         ]
       },
       {
-        "tab": "Sprites API",
+        "tab": "Sprites 2 API",
         "openapi": {
-          "source": "api/openapi.json",
+          "source": "api/2026-12-01/openapi.json",
+          "directory": "api/2026-12-01"
+        },
+        "asyncapi": {
+          "source": "api/2026-12-01/asyncapi.json",
+          "directory": "api/2026-12-01"
+        }
+      },
+      {
+        "tab": "Sprites 1 API",
+        "openapi": {
+          "source": "api/2026-01-09/openapi.json",
           "directory": "api"
         },
         "asyncapi": {
-          "source": "api/asyncapi.json",
+          "source": "api/2026-01-09/asyncapi.json",
           "directory": "api"
         }
       }
