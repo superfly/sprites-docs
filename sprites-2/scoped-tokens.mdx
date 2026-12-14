@@ -46,11 +46,11 @@ export SPRITES_TOKEN=fm2_...   # the dashboard token
 You can also create a root token from the API, which is what the dashboard does. Send only `description`, and optionally `policy` and `privileges`, with no `ttl`:
 
 ```bash
-curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"description": "orchestrator"}'
 ```
 
-This needs a token that may administer the organization and has no `mint_ttl` or `max_sprites` limit, so child tokens can never create roots. The `policy` fields are described in the [OpenAPI spec](https://api.sprites.dev/openapi.json?version=beta-2026-12-01).
+This needs a token that may administer the organization and has no `mint_ttl` or `max_sprites` limit, so child tokens can never create roots. The `policy` fields are described in the [OpenAPI spec](https://api.sprites.dev/openapi.json?version=2026-12-01).
 </Tip>
 
 ### Mint a child token for the agent
@@ -58,7 +58,7 @@ This needs a token that may administer the organization and has no `mint_ttl` or
 Say agent 7 should be able to create up to 5 Sprites named `agent-7-...`, run commands and write files in them, and nothing else. The token should last a day:
 
 ```bash
-curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$BETA" -H "$JSON" -d '{
+curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$API_VERSION" -H "$JSON" -d '{
     "description": "agent-7",
     "ttl": 86400,
     "name_prefix": "agent-7-",
@@ -96,10 +96,10 @@ AGENT_TOKEN=fm2_...   # the agent's child token
 AGENT_AUTH="Authorization: Bearer $AGENT_TOKEN"
 
 # Allowed: create a Sprite with the right prefix, and run a command in it
-curl -sS -X POST "$API/sprites" -H "$AGENT_AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AGENT_AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name": "agent-7-build"}'
 
-curl -sS -X POST "$API/sprites/agent-7-build/exec" -H "$AGENT_AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites/agent-7-build/exec" -H "$AGENT_AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"argv": ["echo", "hello"]}'
 ```
 
@@ -107,12 +107,12 @@ curl -sS -X POST "$API/sprites/agent-7-build/exec" -H "$AGENT_AUTH" -H "$BETA" -
 
 ```bash
 # Wrong prefix
-curl -sS -X POST "$API/sprites" -H "$AGENT_AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AGENT_AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name": "prod-db"}'
 # {"error":"token does not allow this request: sprite_name_prefix"}
 
 # Not one of its actions
-curl -sS -X DELETE "$API/sprites/agent-7-build" -H "$AGENT_AUTH" -H "$BETA"
+curl -sS -X DELETE "$API/sprites/agent-7-build" -H "$AGENT_AUTH" -H "$API_VERSION"
 # {"error":"token does not allow this request: sprite_action_not_allowed (:destroy)"}
 ```
 
@@ -167,7 +167,7 @@ A Sprite named in `sprites` is matched by its ID, which is looked up when the to
 **Run commands in one existing Sprite for an hour.** The agent can't create, stop or delete anything:
 
 ```bash
-curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$BETA" -H "$JSON" -d '{
+curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$API_VERSION" -H "$JSON" -d '{
     "description": "review-bot", "ttl": 3600,
     "sprites": {"review-sandbox": ["read", "exec", "fs"]}}'
 ```
@@ -175,7 +175,7 @@ curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$BETA" -H "$JSON" -d '{
 **A sandbox agent that manages its own Sprites.** It creates, wakes, stops and deletes only Sprites named `sandbox-42-...`, at most 10 of them:
 
 ```bash
-curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$BETA" -H "$JSON" -d '{
+curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$API_VERSION" -H "$JSON" -d '{
     "description": "sandbox-42", "ttl": 604800,
     "name_prefix": "sandbox-42-", "max_sprites": 10,
     "sprites": {"*": ["read", "create", "start", "stop", "destroy", "exec", "fs"]}}'
@@ -184,7 +184,7 @@ curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$BETA" -H "$JSON" -d '{
 **A usage dashboard token.** It reads usage data and can't see any Sprites (`GET /sprites` returns an empty list):
 
 ```bash
-curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$BETA" -H "$JSON" -d '{
+curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$API_VERSION" -H "$JSON" -d '{
     "description": "grafana", "ttl": 31536000, "privileges": ["usage.read"]}'
 ```
 
@@ -193,7 +193,7 @@ curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$BETA" -H "$JSON" -d '{
 ```bash
 mkdir -p tokens && chmod 700 tokens
 for n in 1 2 3; do
-  curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
     -d "{\"description\":\"agent-$n\",\"ttl\":86400,\"name_prefix\":\"agent-$n-\",\"max_sprites\":3,
          \"sprites\":{\"*\":[\"read\",\"create\",\"exec\",\"fs\"]}}" \
     | jq -r '.token' > "tokens/agent-$n"
@@ -205,7 +205,7 @@ done
 An orchestrator agent might need to hand out tokens to sub-agents itself. Give its token `mint_ttl`:
 
 ```bash
-curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$BETA" -H "$JSON" -d '{
+curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$API_VERSION" -H "$JSON" -d '{
     "description": "orchestrator", "ttl": 86400, "mint_ttl": 3600,
     "name_prefix": "job-", "sprites": {"*": ["read", "create", "exec"]}}'
 ```
@@ -215,7 +215,7 @@ The orchestrator can now mint children of its own, using its token as the parent
 ```bash
 ORCHESTRATOR_AUTH="Authorization: Bearer $ORCHESTRATOR_TOKEN"
 
-curl -sS -X POST "$API/tokens" -H "$ORCHESTRATOR_AUTH" -H "$BETA" -H "$JSON" -d '{
+curl -sS -X POST "$API/tokens" -H "$ORCHESTRATOR_AUTH" -H "$API_VERSION" -H "$JSON" -d '{
     "description": "job-17 worker", "ttl": 1800,
     "sprites": {"job-17": ["read", "exec"]}}'
 ```
@@ -235,7 +235,7 @@ There are two ways to revoke, and both need a token that may administer the orga
 **Revoke one child.** Send the child's token value. Its parent and its siblings keep working:
 
 ```bash
-curl -sS -X POST "$API/tokens/revoke" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/tokens/revoke" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"token": "fm2_..."}'
 ```
 
@@ -249,9 +249,9 @@ Revoking a child doesn't revoke children it minted itself with `mint_ttl`. They 
 **Revoke a root token and its whole family.** List the root tokens to find the id, then delete it:
 
 ```bash
-curl -sS "$API/tokens" -H "$AUTH" -H "$BETA"
+curl -sS "$API/tokens" -H "$AUTH" -H "$API_VERSION"
 
-curl -sS -X DELETE "$API/tokens/TOKEN_ID" -H "$AUTH" -H "$BETA"
+curl -sS -X DELETE "$API/tokens/TOKEN_ID" -H "$AUTH" -H "$API_VERSION"
 ```
 
 This revokes the root and every token minted from it, at any depth. The API runs on several servers, and each one caches token checks. A revocation reaches the other servers when those caches are invalidated, so another server may accept a revoked token for a short time.
@@ -264,7 +264,7 @@ For a kill switch for a group of agents, create a separate root token for that g
 
 ## Narrow a token without the API
 
-Anyone holding a token can make a narrower copy of it offline by adding restrictions with a Fly macaroon library ([Go](https://github.com/superfly/macaroon), [Elixir](https://hex.pm/packages/macfly)). Such a copy can only ever do less, and it stops working when the token it came from does. It can't be revoked on its own, though, so use `POST /tokens` when you need that. The restriction formats are described in the [OpenAPI spec](https://api.sprites.dev/openapi.json?version=beta-2026-12-01).
+Anyone holding a token can make a narrower copy of it offline by adding restrictions with a Fly macaroon library ([Go](https://github.com/superfly/macaroon), [Elixir](https://hex.pm/packages/macfly)). Such a copy can only ever do less, and it stops working when the token it came from does. It can't be revoked on its own, though, so use `POST /tokens` when you need that. The restriction formats are described in the [OpenAPI spec](https://api.sprites.dev/openapi.json?version=2026-12-01).
 
 Without a macaroon library, `POST /tokens/attenuate` makes the same kind of copy. It takes the fields of `POST /tokens`, with `ttl` optional, and stores nothing.
 

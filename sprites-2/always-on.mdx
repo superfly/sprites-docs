@@ -34,7 +34,7 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
     ```
 
     ```bash HTTP API
-    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
       -d '{"name":"agent","config":{"auto_idle":false}}'
     ```
     </CodeGroup>
@@ -56,7 +56,7 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
     ```
 
     ```bash HTTP API
-    curl -sS "$API/sprites/agent/keep-awake" -H "$AUTH" -H "$BETA"
+    curl -sS "$API/sprites/agent/keep-awake" -H "$AUTH" -H "$API_VERSION"
     ```
     </CodeGroup>
 
@@ -70,7 +70,7 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
     ```
 
     ```bash HTTP API
-    curl -sS -X POST "$API/sprites/agent/stop" -H "$AUTH" -H "$BETA"
+    curl -sS -X POST "$API/sprites/agent/stop" -H "$AUTH" -H "$API_VERSION"
     ```
     </CodeGroup>
   </Step>
@@ -84,7 +84,7 @@ ssh my-org@sprites.dev sprite update api --no-auto-idle
 ```
 
 ```bash HTTP API
-curl -sS -X PUT "$API/sprites/api" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X PUT "$API/sprites/api" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"config":{"auto_idle":false}}'
 ```
 </CodeGroup>

@@ -44,7 +44,7 @@ ssh my-org@sprites.dev sprite service register dev dashboard \
 ```
 
 ```bash HTTP API
-curl -sS -X PUT "$API/sprites/dev/services/dashboard" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X PUT "$API/sprites/dev/services/dashboard" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{
     "endpoint": {"port": 3000, "protocol": "http"},
     "restart": "always",
@@ -70,7 +70,7 @@ ssh my-org@sprites.dev sprite service status dev http
 ```
 
 ```bash HTTP API
-curl -sS "$API/sprites/dev/services/http" -H "$AUTH" -H "$BETA"
+curl -sS "$API/sprites/dev/services/http" -H "$AUTH" -H "$API_VERSION"
 ```
 </CodeGroup>
 
@@ -114,7 +114,7 @@ ssh my-org@sprites.dev sprite update dev --public
 ```
 
 ```bash HTTP API
-curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"url_settings":{"auth":"public"}}'
 ```
 </CodeGroup>
@@ -153,11 +153,11 @@ ssh my-org@sprites.dev sprite update dev --private --public-service dashboard
 
 ```bash HTTP API
 # Make the dashboard public
-curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"url_settings":{"services":{"dashboard":{"auth":"public"}}}}'
 
 # Close the app
-curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"url_settings":{"auth":"sprite"}}'
 ```
 </CodeGroup>
@@ -198,7 +198,7 @@ ssh my-org@sprites.dev sprite create storage --service http:8080 --service db:54
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{
     "name": "storage",
     "services": {"http": {"endpoint": {"port": 8080, "protocol": "http"}},

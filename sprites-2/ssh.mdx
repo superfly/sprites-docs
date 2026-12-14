@@ -89,7 +89,7 @@ rsync -avz ./site/ dev--default--my-org@sprites.dev:/home/sprite/site/
 If you're working from a program, the HTTP API can write a file. The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
 
 ```bash
-curl -sS -X PUT "$API/sprites/dev/fs/write?path=/tmp/app.tar" -H "$AUTH" -H "$BETA" \
+curl -sS -X PUT "$API/sprites/dev/fs/write?path=/tmp/app.tar" -H "$AUTH" -H "$API_VERSION" \
   -H "Content-Type: application/octet-stream" --data-binary @app.tar
 ```
 

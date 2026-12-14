@@ -48,9 +48,9 @@ ssh my-org@sprites.dev sprite create app --label api
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name":"storage","labels":["storage"]}'
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name":"app","labels":["api"]}'
 ```
 </CodeGroup>
@@ -88,7 +88,7 @@ ssh my-org@sprites.dev "service-grant create api-to-db \
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/service-grants" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/service-grants" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"id":"api-to-db","service_name":"db","source":{"labels_all":["api"]},
        "target":{"labels_all":["storage"]},
        "description":"API Sprites use the storage PostgreSQL database"}'
@@ -125,7 +125,7 @@ ssh my-org@sprites.dev sprite discover app
 ```
 
 ```bash HTTP API
-curl -sS "$API/sprites/app/discovery" -H "$AUTH" -H "$BETA"
+curl -sS "$API/sprites/app/discovery" -H "$AUTH" -H "$API_VERSION"
 ```
 </CodeGroup>
 
@@ -153,7 +153,7 @@ ssh my-org@sprites.dev "service-grant create workers-to-api \
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/service-grants" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/service-grants" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"id":"workers-to-api","service_name":"api","source":{"labels_all":["worker"]},
        "target":{"labels_all":["backend"]},
        "description":"Workers may call the backend API service"}'
@@ -185,10 +185,10 @@ ssh my-org@sprites.dev service-grant delete db api-to-db --scope org
 ```
 
 ```bash HTTP API
-curl -sS "$API/service-grants" -H "$AUTH" -H "$BETA"
-curl -sS "$API/service-grants/db/api-to-db" -H "$AUTH" -H "$BETA"
-curl -sS -X DELETE "$API/service-grants/db/api-to-db" -H "$AUTH" -H "$BETA"
-curl -sS "$API/sprites/storage/service-grants" -H "$AUTH" -H "$BETA"  # grants that match a Sprite
+curl -sS "$API/service-grants" -H "$AUTH" -H "$API_VERSION"
+curl -sS "$API/service-grants/db/api-to-db" -H "$AUTH" -H "$API_VERSION"
+curl -sS -X DELETE "$API/service-grants/db/api-to-db" -H "$AUTH" -H "$API_VERSION"
+curl -sS "$API/sprites/storage/service-grants" -H "$AUTH" -H "$API_VERSION"  # grants that match a Sprite
 ```
 </CodeGroup>
 

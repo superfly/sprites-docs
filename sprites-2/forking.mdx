@@ -70,7 +70,7 @@ ssh my-org@sprites.dev checkpoint template v1
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites/template/checkpoint" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites/template/checkpoint" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"id":"v1","comment":"agent deps installed"}'
 ```
 </CodeGroup>
@@ -85,7 +85,7 @@ ssh my-org@sprites.dev fork template v1 job-001
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"id":"v1","new_sprite_name":"job-001"}'
 ```
 </CodeGroup>
@@ -98,7 +98,7 @@ A loop creates a fleet:
 
 ```bash
 for i in $(seq -f '%03g' 1 50); do
-  curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
     -d "{\"id\":\"v1\",\"new_sprite_name\":\"job-$i\"}" | tail -n1
 done
 ```
@@ -123,9 +123,9 @@ ssh my-org@sprites.dev restore dev before-upgrade
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites/dev/checkpoint" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites/dev/checkpoint" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"id":"before-upgrade"}'
-curl -sS -X POST "$API/sprites/dev/restore" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites/dev/restore" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"id":"before-upgrade"}'
 ```
 </CodeGroup>
@@ -149,9 +149,9 @@ ssh my-org@sprites.dev checkpoint delete dev before-upgrade
 ```
 
 ```bash HTTP API
-curl -sS "$API/sprites/dev/checkpoints" -H "$AUTH" -H "$BETA"
-curl -sS "$API/sprites/dev/checkpoints/before-upgrade" -H "$AUTH" -H "$BETA"
-curl -sS -X DELETE "$API/sprites/dev/checkpoints/before-upgrade" -H "$AUTH" -H "$BETA"
+curl -sS "$API/sprites/dev/checkpoints" -H "$AUTH" -H "$API_VERSION"
+curl -sS "$API/sprites/dev/checkpoints/before-upgrade" -H "$AUTH" -H "$API_VERSION"
+curl -sS -X DELETE "$API/sprites/dev/checkpoints/before-upgrade" -H "$AUTH" -H "$API_VERSION"
 ```
 </CodeGroup>
 
@@ -165,7 +165,7 @@ ssh my-org@sprites.dev fork template v1 scratch --ephemeral-disk
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"id":"v1","new_sprite_name":"scratch","ephemeral_disk":true}'
 ```
 </CodeGroup>

@@ -33,7 +33,7 @@ ssh my-org@sprites.dev sprite create api
 You can set a size, up to 1,024 GB and no smaller than the image:
 
 ```bash
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name":"api","config":{"max_disk_gb":200}}'
 ```
 
@@ -53,7 +53,7 @@ ssh my-org@sprites.dev sprite create scratch --ephemeral-disk
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name":"scratch","config":{"ephemeral_disk":true}}'
 ```
 </CodeGroup>
@@ -117,7 +117,7 @@ Do the expensive setup once on a durable Sprite, then fork it into ephemeral Spr
    ```
 
    ```bash HTTP API
-   curl -sS -X POST "$API/sprites/builder/fork" -H "$AUTH" -H "$BETA" -H "$JSON" \
+   curl -sS -X POST "$API/sprites/builder/fork" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
      -d '{"id":"deps-ready","new_sprite_name":"ci-runner","ephemeral_disk":true}'
    ```
    </CodeGroup>

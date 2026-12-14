@@ -27,7 +27,7 @@ ssh my-org@sprites.dev sprite create worker ubuntu:24.04
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name":"worker","config":{"image_url":"ubuntu:24.04"}}'
 ```
 </CodeGroup>
@@ -36,7 +36,7 @@ You can set resources at the same time:
 
 {/* TODO(verify): config.image_url not in the beta OpenAPI spec */}
 ```bash
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" -d '{
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" -d '{
     "name": "agent-1", "labels": ["agent"],
     "config": {"image_url": "ubuntu:24.04", "max_cpus": 4,
                "max_ram_gb": 8, "max_disk_gb": 100}}'
@@ -71,7 +71,7 @@ ssh my-org@sprites.dev sprite create agent-2 ghcr.io/acme/agent-env:1.4 --image-
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" -d "$(jq -n \
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" -d "$(jq -n \
     --arg auth "$IMAGE_AUTH" '{name: "agent-2", config: {
       image_url: "ghcr.io/acme/agent-env:1.4", image_auth: $auth,
       max_disk_gb: 100}}')"
@@ -91,7 +91,7 @@ ssh my-org@sprites.dev sprite create box ghcr.io/acme/systemd-box:1.0 --init sys
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name":"box","config":{"image_url":"ghcr.io/acme/systemd-box:1.0","init":"systemd"}}'
 ```
 </CodeGroup>
