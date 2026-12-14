@@ -92,7 +92,7 @@ Pack the files into one archive on the old Sprite, download it, then unpack it i
    <Warning>
    Use `fly sprites file pull` to download the archive. Streaming a large archive out through `exec` can fail partway.
    </Warning>
-   {/* 9 Dec: with CLI rc48, large sprite exec output on Sprites 1 was cut short with exit 0. 11 Dec (jphenow, CLI 2026-12-02): no silent truncation; at 30 MB, 11 of 15 runs exited 1 with "cannot resume output at byte 0" (sprite-env#1153). sprite file pull of 40 MB intact 3 of 3. 14 Dec: switched to fly sprites (see Before you begin); the exec streaming evidence is from the sprite CLI. */}
+   {/* 9 Dec: with CLI rc48, large sprite exec output on Sprites 1 was cut short with exit 0. 11 Dec (jphenow, CLI 2026-12-02): no silent truncation; at 30 MB, 11 of 15 runs exited 1 with "cannot resume output at byte 0" (sprite-env#1153). sprite file pull of 40 MB intact 3 of 3. 14 Dec: switched to fly sprites (see Before you begin); the exec streaming evidence is from the sprite CLI. 14 Dec, tested live with fly v0.5.34 from a Mac: exec tar on a Sprites 1 Sprite in a converted org, fly sprites file pull of the archive, then exec --stdin into a new Sprites 2 Sprite; 50 files and a 50 MB file arrived intact. */}
 
 1. Upload the archive to the new Sprite and unpack it into a separate directory:
 
