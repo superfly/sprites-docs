@@ -90,7 +90,7 @@ curl -X POST "http://sprite.internal/v1/gateway/github/conn_gh789abc012/repos/ac
 
 On Sprites 1, the same call goes to `https://api.sprites.dev/v1/gateway/github/conn_gh789abc012/repos/acme/website/issues`.
 
-The connector detail page shows the exact gateway URL for each connector — you don't need to construct it by hand. Inside a Sprite, `sprite-env connectors find <provider>` prints the URL for that Sprite.
+The connector detail page shows the gateway URL. On Sprites 2, run `sprite-env connectors find <provider>` inside the Sprite to [find the URL for that Sprite](/sprites-2/connectors).
 
 ## Endpoint allow- and block-lists
 
@@ -131,7 +131,9 @@ The detail page adds a **Usage** strip at the top showing your spend over the la
 
 ## Using connectors with a coding agent
 
-Every Sprite ships with the **`sprite-api-gateway`** skill pre-installed for Claude Code, Cursor, Codex, and Gemini. When a coding agent running inside a Sprite needs to talk to an external API, the skill kicks in automatically, so you don't have to teach it any of the URLs above.
+On Sprites 2, see [Find and use connectors](/sprites-2/connectors).
+
+On Sprites 1, the `sprite-api-gateway` skill tells coding agents how to find and call connectors. It comes preinstalled in agent skills directories such as `~/.claude/skills/` and `~/.codex/skills/`.
 
 Ask in plain language:
 
@@ -154,12 +156,6 @@ If the connector exists but is missing scopes the agent needs, the skill points 
 
 The practical effect: once an organization admin has set up a GitHub connector and granted access to the right Sprites, anyone using a coding agent inside one of those Sprites can use the integration in natural language, with no API knowledge required.
 
-<Tip>
-**Where the skill lives**
-
-The skill is loaded from `~/.claude/skills/sprite-api-gateway/`, `~/.cursor/skills/sprite-api-gateway/`, `~/.codex/skills/sprite-api-gateway/`, and `~/.gemini/skills/sprite-api-gateway/` inside every Sprite. It's part of the Sprite base image, so there's nothing to install.
-</Tip>
-
 ## Common errors
 
 **`403 forbidden — connection denies all sprites by default`**
@@ -170,6 +166,9 @@ Either the path matches a blocked endpoint, or an allowed-endpoints list is set 
 
 **`401 unauthorized` from the gateway**
 The request didn't arrive with valid Fly.io identity headers. Gateway calls must originate from inside a running Sprite, not from your laptop or CI.
+
+**`404 could not verify sprite identity`**
+On Sprites 1, the gateway couldn't find the Sprite or its app. On Sprites 2, [check the gateway URL](/sprites-2/troubleshooting#connector-calls-return-404).
 
 **OAuth callback returns `failed to exchange authorization code`**
 The authorization code was already used or has expired. Restart the connection from the dashboard.
