@@ -175,7 +175,7 @@ Without `?version=2026-12-01`, `https://api.sprites.dev/openapi.json` describes 
 
 ## Use your own container image
 
-By default, a Sprite starts from the Sprites base image. You can create one from any public or private container image instead, including images that run systemd, such as NixOS.
+By default, a Sprite starts from the Sprites base image, which is Ubuntu with systemd running. You can create one from any public or private container image instead, including images that run systemd, such as NixOS.
 
 <CodeGroup>
 ```bash SSH
@@ -226,7 +226,11 @@ The credentials are used only to pull the image when the Sprite is created, and 
 
 ### Images that run systemd
 
-To run the image's systemd as the Sprite's init, so that `systemctl` and `journalctl` work, set `init`:
+The Sprites base image runs systemd as the Sprite's init, so `systemctl` and `journalctl` work with nothing to set. Use `sudo` to manage units and to read the whole journal. A daemon that a package installs as a unit, such as `docker.io` or `redis-server`, starts when you install it and again at every start of the Sprite. Don't also run it as a Sprite service, because that starts a second copy. Use services, with `sprite-env services create`, for your own servers and workers.
+
+A Sprite keeps the base image it was created with, and early beta Sprites have one without systemd. To check, run `ps -p 1 -o comm=` in the Sprite: it prints `systemd` when systemd is the init.
+
+Your own image runs systemd the same way when its command is systemd, such as `/sbin/init`. If the image has systemd but names no command, or its command is a shell, set `init` to `systemd`:
 
 <CodeGroup>
 ```bash SSH
