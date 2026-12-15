@@ -68,6 +68,10 @@ Run these commands from the directory that contains the agent's `package.json` a
   </Step>
 </Steps>
 
+<Tip>
+For projects with many dependencies, include `package.json` and `package-lock.json` in the workspace and run `npm ci` in `prepare` instead of copying `node_modules`. The dependencies install once per template and carry over to each session.
+</Tip>
+
 ## Options
 
 `SpritesSandbox.environment()` takes:
@@ -91,7 +95,6 @@ Session Sprites are named `<namespace>-<hash of session id>` and templates `<nam
 
 - Old template Sprites aren't deleted when the agent's template changes. Remove unused `<namespace>-tpl-*` Sprites yourself.
 - The network policy is applied just after the Sprite is created. If the process crashes between the two, the Sprite is left unrestricted.
-- The provider writes up to eight files at a time, with one exec call per file. For example, instead of copying `node_modules`, include `package.json` and `package-lock.json` in the workspace and run `npm ci` in `prepare`. The dependencies install once per template and carry over to each session.
 - Forks count toward the Sprites 2 [limits](/sprites-2/overview#limits), including checkpoint, restore and fork operations per minute.
 
 ## Related documentation
