@@ -1207,6 +1207,24 @@
         ],
         "type": "object"
       },
+      "ExecKillComplete": {
+        "description": "The signal was sent",
+        "properties": {
+          "signal": {
+            "description": "The signal sent",
+            "type": "string"
+          },
+          "type": {
+            "const": "complete",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "signal"
+        ],
+        "type": "object"
+      },
       "ExecKillEvent": {
         "description": "A line of a kill's progress stream",
         "properties": {
@@ -1285,11 +1303,13 @@
           },
           "workdir": {
             "description": "Working directory",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
-          "bytes_per_second",
           "command",
           "created",
           "id",
@@ -1430,6 +1450,27 @@
           "retryable": {
             "description": "Whether retrying the same request may succeed, for some errors",
             "type": "boolean"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "type": "object"
+      },
+      "NetworkPolicyError": {
+        "description": "Why a network policy was refused or could not be applied",
+        "properties": {
+          "error": {
+            "description": "Error code, such as `invalid_policy_domain`",
+            "type": "string"
+          },
+          "key": {
+            "description": "The unknown key",
+            "type": "string"
+          },
+          "rule": {
+            "description": "Index of the rule at fault",
+            "type": "integer"
           }
         },
         "required": [
@@ -2004,9 +2045,7 @@
         },
         "required": [
           "name",
-          "status",
-          "started_at",
-          "next_restart_at"
+          "status"
         ],
         "type": "object"
       },
@@ -2030,17 +2069,29 @@
       "SpriteListOrg": {
         "description": "The organization's slug and sprite limits",
         "properties": {
+          "cold": {
+            "description": "Number of returned sprites in any other state.",
+            "type": "integer"
+          },
           "name": {
             "type": [
               "string",
               "null"
             ]
           },
+          "running": {
+            "description": "Number of returned sprites currently running.",
+            "type": "integer"
+          },
           "running_limit": {
             "type": [
               "integer",
               "null"
             ]
+          },
+          "warm": {
+            "description": "Number of returned sprites currently warm.",
+            "type": "integer"
           },
           "warm_limit": {
             "type": [
@@ -2384,6 +2435,9 @@
             "$ref": "#/components/schemas/SpriteRunningStatus",
             "description": "The sprite's status, on sprite states"
           },
+          "stop_reason": {
+            "$ref": "#/components/schemas/StopReason"
+          },
           "timestamp": {
             "description": "When the heartbeat was sent, on heartbeats",
             "format": "date-time",
@@ -2466,6 +2520,29 @@
           "start"
         ],
         "type": "object"
+      },
+      "StopReason": {
+        "description": "Why the Sprite is stopped, while that holds.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "$ref": "#/components/schemas/StopReasonKind"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "StopReasonKind": {
+        "enum": [
+          "spend_limit"
+        ],
+        "type": "string"
       },
       "TextError": {
         "description": "An error message as plain text",
@@ -2645,6 +2722,10 @@
             "description": "Resident bytes of the Sprite's own FlyFS segments multiplied by observed running seconds.",
             "type": "number"
           },
+          "image_storage_byte_sec": {
+            "description": "Byte-seconds of the custom images the organization holds: the sum, over the bucket, of each held image's own stored size. An image imported by several organizations counts in full for each. Platform images are free and are never counted. An image keeps counting until its data is deleted, which for a private image can be some time after it is released. Present only on organization totals (no group_by, cluster_id or Sprite), and only while image storage is being measured. An image whose size is not measured yet is left out and sets partial.",
+            "type": "number"
+          },
           "last_recorded_at": {
             "description": "Latest observation in the bucket, or null if none exists.",
             "format": "date-time",
@@ -2685,7 +2766,7 @@
             "type": "number"
           },
           "storage_egress_bytes": {
-            "description": "Response payload bytes returned by the storage gateway, including ranged reads.",
+            "description": "Response payload bytes returned by the storage gateway, including ranged reads. Managed storage egress is free.",
             "type": "number"
           },
           "storage_ingress_bytes": {
@@ -2819,7 +2900,7 @@
             ]
           },
           "partial": {
-            "description": "True when the requested period extends past the last settled UTC minute (five-minute publication delay), a retained-storage estimate is incomplete, or recording gaps were detected. Totals include the available measurements. The optional suspend storage breakdown reports its own coverage with a null value.",
+            "description": "True when the requested period extends past the last settled UTC minute (five-minute publication delay), a retained-storage estimate is incomplete, a held custom image has no measured size yet, or recording gaps were detected. Totals include the available measurements. The optional suspend storage breakdown reports its own coverage with a null value.",
             "type": "boolean"
           },
           "start": {
@@ -2938,6 +3019,16 @@
             "schema": {
               "description": "Optional provider filter.",
               "example": "slack",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -3088,6 +3179,16 @@
               }
             },
             "style": "deepObject"
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -3323,6 +3424,16 @@
               }
             },
             "style": "deepObject"
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -3519,6 +3630,16 @@
             "schema": {
               "description": "Header name for `auth_method` `custom_header`.",
               "example": "X-Api-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -3729,6 +3850,16 @@
               "example": "Acme production account",
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -3849,6 +3980,16 @@
               "example": "openrouter",
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -3966,6 +4107,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4052,6 +4203,16 @@
             "name": "id",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -4169,6 +4330,16 @@
               }
             },
             "style": "deepObject"
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -4304,6 +4475,16 @@
               }
             },
             "style": "deepObject"
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -4421,6 +4602,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4536,6 +4727,16 @@
             "name": "id",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -4739,6 +4940,16 @@
               "description": "User to associate with the connector",
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -4924,6 +5135,16 @@
               "description": "User to associate with the connector, when the provider does not name one",
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -5075,6 +5296,16 @@
             "schema": {
               "description": "The same as `max_results`",
               "type": "integer"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
             }
           }
         ],
@@ -5240,6 +5471,16 @@
               "$ref": "#/components/schemas/SpriteRuntime",
               "description": "Runtime to create the sprite on (default: `default`)"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -5268,6 +5509,9 @@
               "application/json": {
                 "schema": {
                   "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
                     {
                       "$ref": "#/components/schemas/MessageError"
                     },
@@ -5402,6 +5646,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5498,6 +5752,16 @@
             "name": "name",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -5636,6 +5900,16 @@
               },
               "type": "array"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -5664,6 +5938,9 @@
               "application/json": {
                 "schema": {
                   "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
                     {
                       "$ref": "#/components/schemas/MessageError"
                     },
@@ -5786,6 +6063,16 @@
             "name": "name",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -5919,6 +6206,9 @@
                       "$ref": "#/components/schemas/SpriteStartError"
                     },
                     {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
                       "$ref": "#/components/schemas/MessageError"
                     }
                   ]
@@ -5984,6 +6274,16 @@
             "required": false,
             "schema": {
               "description": "List the checkpoints whose history contains this version, as plain text, instead",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -6080,7 +6380,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -6117,6 +6424,9 @@
                       "$ref": "#/components/schemas/SpriteStartError"
                     },
                     {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
                       "$ref": "#/components/schemas/MessageError"
                     }
                   ]
@@ -6143,6 +6453,193 @@
       }
     },
     "/v1/sprites/{name}/checkpoints/{checkpoint_id}": {
+      "delete": {
+        "description": "Delete a checkpoint by ID.",
+        "operationId": "delete_checkpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "checkpoint_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ConcurrentLimitError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SpriteStartError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SpriteStartError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete Checkpoint",
+        "tags": [
+          "Checkpoints"
+        ]
+      },
       "get": {
         "description": "Get details of a specific checkpoint.",
         "operationId": "get_checkpoint",
@@ -6160,6 +6657,16 @@
             "name": "checkpoint_id",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -6224,7 +6731,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -6256,7 +6770,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -6291,6 +6812,9 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/SpriteStartError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
                     },
                     {
                       "$ref": "#/components/schemas/MessageError"
@@ -6336,6 +6860,16 @@
             "name": "checkpoint_id",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -6459,6 +6993,9 @@
                       "$ref": "#/components/schemas/SpriteStartError"
                     },
                     {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
                       "$ref": "#/components/schemas/MessageError"
                     }
                   ]
@@ -6494,6 +7031,16 @@
             "name": "name",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -6617,6 +7164,9 @@
                       "$ref": "#/components/schemas/SpriteStartError"
                     },
                     {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
                       "$ref": "#/components/schemas/MessageError"
                     }
                   ]
@@ -6708,6 +7258,16 @@
               "description": "Working directory for the command",
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -6735,7 +7295,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -6812,7 +7379,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -6847,6 +7421,9 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/SpriteStartError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
                     },
                     {
                       "$ref": "#/components/schemas/MessageError"
@@ -6915,11 +7492,26 @@
               "example": "10s",
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
             "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecKillComplete"
+                }
+              },
               "application/x-ndjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ExecKillEvent"
@@ -6932,7 +7524,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -6982,7 +7581,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -6995,6 +7601,11 @@
           },
           "410": {
             "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              },
               "text/plain": {
                 "schema": {
                   "$ref": "#/components/schemas/TextError"
@@ -7024,7 +7635,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -7059,6 +7677,9 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/SpriteStartError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
                     },
                     {
                       "$ref": "#/components/schemas/MessageError"
@@ -7096,6 +7717,16 @@
             "name": "name",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -7243,6 +7874,9 @@
                       "$ref": "#/components/schemas/SpriteStartError"
                     },
                     {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
                       "$ref": "#/components/schemas/FsError"
                     },
                     {
@@ -7281,6 +7915,16 @@
             "name": "name",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -7428,6 +8072,9 @@
                       "$ref": "#/components/schemas/SpriteStartError"
                     },
                     {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
                       "$ref": "#/components/schemas/FsError"
                     },
                     {
@@ -7466,6 +8113,16 @@
             "name": "name",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -7620,6 +8277,9 @@
                       "$ref": "#/components/schemas/SpriteStartError"
                     },
                     {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
                       "$ref": "#/components/schemas/FsError"
                     },
                     {
@@ -7699,6 +8359,16 @@
             "schema": {
               "description": "Delete as root instead of the sprite user (default: false)",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
             }
           }
         ],
@@ -7852,6 +8522,9 @@
                       "$ref": "#/components/schemas/SpriteStartError"
                     },
                     {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
                       "$ref": "#/components/schemas/FsError"
                     },
                     {
@@ -7931,6 +8604,16 @@
             "schema": {
               "description": "List a glob's matching directories recursively (default: false)",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
             }
           }
         ],
@@ -8067,6 +8750,9 @@
                       "$ref": "#/components/schemas/SpriteStartError"
                     },
                     {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
                       "$ref": "#/components/schemas/FsError"
                     },
                     {
@@ -8125,6 +8811,16 @@
             "required": false,
             "schema": {
               "description": "Working directory for resolving relative paths (default: `/home/sprite`)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -8221,6 +8917,11 @@
           },
           "416": {
             "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              },
               "text/plain": {
                 "schema": {
                   "$ref": "#/components/schemas/TextError"
@@ -8289,6 +8990,9 @@
                       "$ref": "#/components/schemas/SpriteStartError"
                     },
                     {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
                       "$ref": "#/components/schemas/FsError"
                     },
                     {
@@ -8327,6 +9031,16 @@
             "name": "name",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -8474,6 +9188,9 @@
                       "$ref": "#/components/schemas/SpriteStartError"
                     },
                     {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
                       "$ref": "#/components/schemas/FsError"
                     },
                     {
@@ -8563,6 +9280,16 @@
             "schema": {
               "description": "Write as root instead of the sprite user (default: false)",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
             }
           }
         ],
@@ -8709,6 +9436,9 @@
                       "$ref": "#/components/schemas/SpriteStartError"
                     },
                     {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
                       "$ref": "#/components/schemas/FsError"
                     },
                     {
@@ -8747,6 +9477,16 @@
             "name": "name",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -8811,7 +9551,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/NetworkPolicyError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               }
             },
@@ -8838,7 +9585,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -8872,7 +9626,13 @@
                 "schema": {
                   "oneOf": [
                     {
+                      "$ref": "#/components/schemas/NetworkPolicyError"
+                    },
+                    {
                       "$ref": "#/components/schemas/SpriteStartError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
                     },
                     {
                       "$ref": "#/components/schemas/MessageError"
@@ -8910,6 +9670,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -8930,7 +9700,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NetworkPolicyError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -8980,11 +9760,28 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/NetworkPolicyError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkPolicyError"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "429": {
             "content": {
@@ -9007,7 +9804,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -9041,7 +9845,13 @@
                 "schema": {
                   "oneOf": [
                     {
+                      "$ref": "#/components/schemas/NetworkPolicyError"
+                    },
+                    {
                       "$ref": "#/components/schemas/SpriteStartError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
                     },
                     {
                       "$ref": "#/components/schemas/MessageError"
@@ -9081,6 +9891,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -9163,7 +9983,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -9200,6 +10027,9 @@
                       "$ref": "#/components/schemas/SpriteStartError"
                     },
                     {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
                       "$ref": "#/components/schemas/MessageError"
                     }
                   ]
@@ -9233,6 +10063,16 @@
             "name": "name",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -9324,7 +10164,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -9359,6 +10206,9 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/SpriteStartError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
                     },
                     {
                       "$ref": "#/components/schemas/MessageError"
@@ -9396,6 +10246,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -9416,7 +10276,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -9493,7 +10360,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -9528,6 +10402,9 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/SpriteStartError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
                     },
                     {
                       "$ref": "#/components/schemas/MessageError"
@@ -9567,6 +10444,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -9649,7 +10536,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -9686,6 +10580,9 @@
                       "$ref": "#/components/schemas/SpriteStartError"
                     },
                     {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
                       "$ref": "#/components/schemas/MessageError"
                     }
                   ]
@@ -9719,6 +10616,16 @@
             "name": "name",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -9810,7 +10717,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -9845,6 +10759,9 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/SpriteStartError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
                     },
                     {
                       "$ref": "#/components/schemas/MessageError"
@@ -9882,6 +10799,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -9902,7 +10829,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -9979,7 +10913,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -10014,6 +10955,9 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/SpriteStartError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
                     },
                     {
                       "$ref": "#/components/schemas/MessageError"
@@ -10051,6 +10995,16 @@
             "name": "name",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -10142,7 +11096,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -10200,9 +11161,9 @@
       }
     },
     "/v1/sprites/{name}/services/{service_name}": {
-      "get": {
-        "description": "Get details of a specific service.",
-        "operationId": "get_service",
+      "delete": {
+        "description": "Stop a service and remove its definition.",
+        "operationId": "delete_service",
         "parameters": [
           {
             "in": "path",
@@ -10219,24 +11180,34 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceResponse"
-                }
-              }
-            },
-            "description": "OK"
+          "204": {
+            "description": "No Content"
           },
           "400": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -10286,7 +11257,229 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ConcurrentLimitError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SpriteStartError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SpriteStartError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete Service",
+        "tags": [
+          "Services"
+        ]
+      },
+      "get": {
+        "description": "Get details of a specific service.",
+        "operationId": "get_service",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "service_name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
                   "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -10318,7 +11511,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -10415,6 +11615,16 @@
               "example": "5s",
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -10447,7 +11657,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -10497,7 +11714,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -10510,6 +11734,11 @@
           },
           "409": {
             "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              },
               "text/plain": {
                 "schema": {
                   "$ref": "#/components/schemas/TextError"
@@ -10539,7 +11768,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -10637,6 +11873,16 @@
               "example": "5s",
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10654,7 +11900,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -10704,7 +11957,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -10736,7 +11996,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -10824,6 +12091,16 @@
               "example": "5s",
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10841,7 +12118,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -10891,7 +12175,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -10923,7 +12214,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -11011,6 +12309,16 @@
               "example": "5s",
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -11028,7 +12336,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -11078,7 +12393,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -11110,7 +12432,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -11198,6 +12527,16 @@
               "example": "5s",
               "type": "string"
             }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -11215,7 +12554,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -11265,7 +12611,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -11278,6 +12631,11 @@
           },
           "409": {
             "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              },
               "text/plain": {
                 "schema": {
                   "$ref": "#/components/schemas/TextError"
@@ -11307,7 +12665,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageError"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
                 }
               },
               "text/plain": {
@@ -11412,6 +12777,16 @@
             "schema": {
               "description": "Set to sprite for a per-sprite breakdown. Defaults to organization totals.",
               "example": "sprite",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -11550,6 +12925,16 @@
             "schema": {
               "description": "End time in ISO8601 format. Defaults to now.",
               "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
@@ -11709,6 +13094,16 @@
             "schema": {
               "description": "Bucket duration, such as 1h, or auto. Minimum 1s. Omit for a single total.",
               "example": "1h",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": false,
+            "schema": {
+              "default": "2026-01-09",
               "type": "string"
             }
           }
