@@ -41,6 +41,11 @@ JSON="Content-Type: application/json"
 FLY_TOKEN=$(fly tokens create org --org my-org)
 ```
 
+<Note>
+Leave the `Sprites-Api-Version` header out of the two requests that end in `/fly`: creating the connection and replacing its token. With the header, they return `404`.
+</Note>
+{/* 15 Dec (jphenow), live: POST /oauth/connections/fly and PUT /oauth/connections/:id/fly answer 404 with Sprites-Api-Version or Sprites-Api-Beta, because SpritesWeb.RouterNext has no route for them; without a header they work. GET, PATCH and DELETE accept it. Drop this note and add the header back once RouterNext has both routes. */}
+
 ## Connect
 
 A connection has two parts:
@@ -51,7 +56,7 @@ A connection has two parts:
 To give every Sprite in your organization access to your whole private network:
 
 ```bash
-curl -sS -X POST "$API/oauth/connections/fly" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+curl -sS -X POST "$API/oauth/connections/fly" -H "$AUTH" -H "$JSON" \
   -d "$(jq -n --arg t "$FLY_TOKEN" '{token: $t, access_policy: {allow_all: true}}')"
 ```
 
@@ -72,7 +77,7 @@ If you set both `sprite_labels` and `name_prefix`, a Sprite has to match both.
 For example, to grant access only to Sprites labeled both `fly` and `prod`:
 
 ```bash
-curl -sS -X POST "$API/oauth/connections/fly" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+curl -sS -X POST "$API/oauth/connections/fly" -H "$AUTH" -H "$JSON" \
   -d "$(jq -n --arg t "$FLY_TOKEN" '{token: $t, access_policy: {sprite_labels: ["fly", "prod"]}}')"
 ```
 
@@ -90,7 +95,7 @@ If a Sprite's labels or name change and it no longer matches, its open connectio
 `destinations` is a list of hosts, each with optional ports. A Sprite can connect only to a host and port that some entry allows.
 
 ```bash
-curl -sS -X POST "$API/oauth/connections/fly" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+curl -sS -X POST "$API/oauth/connections/fly" -H "$AUTH" -H "$JSON" \
   -d "$(jq -n --arg t "$FLY_TOKEN" '{token: $t, access_policy: {allow_all: true},
         destinations: [{host: "mydb.flycast", ports: [5432]}, {host: "*.internal", ports: [8080]}]}')"
 ```
@@ -118,8 +123,8 @@ Region-specific names such as `iad.my-app.internal`, `.flycast` names and litera
 
 The connection gives a Sprite a network route, not credentials. Your databases and apps still ask for their own passwords and tokens. That includes Managed Postgres.
 
-Right after you create a connection, the first connections can take several seconds while your Fly network learns the new route. Sprites retries them in that window rather than refusing them.
-{/* peer.ex @settling_seconds 30: about 8 s on staging. */}
+After you create a connection, allow about 15 seconds before you use it. Until then, names can fail with `Could not resolve host` and connections can be reset. A Sprite that the access policy doesn't match gets the same errors, so check its labels and name if they continue.
+{/* peer.ex @settling_seconds 30: about 8 s on staging. 15 Dec (jphenow), prod: a fresh connection's names resolved after 16 s; replacing a working connection interrupted it for a few seconds at most. */}
 
 ## Change or remove the connection
 
@@ -133,7 +138,7 @@ curl -sS -X PATCH "$API/oauth/connections/<id>" -H "$AUTH" -H "$API_VERSION" -H 
 To replace the Fly token, and optionally the destinations, while keeping the same WireGuard peer, use `PUT`. If you leave out `destinations`, the current ones stay.
 
 ```bash
-curl -sS -X PUT "$API/oauth/connections/<id>/fly" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+curl -sS -X PUT "$API/oauth/connections/<id>/fly" -H "$AUTH" -H "$JSON" \
   -d "$(jq -n --arg t "$FLY_TOKEN" '{token: $t}')"
 ```
 
@@ -151,6 +156,7 @@ curl -sS -X DELETE "$API/oauth/connections/<id>" -H "$AUTH" -H "$API_VERSION"
 - **Idle connections close after 15 minutes** with no traffic in either direction. Clients that keep idle connections, such as database pools, need to reconnect.
 - **Throughput is roughly 55 to 70 MiB/s per organization.**
 {/* Chris McCord's measurement, Discourse 11322 post 4, Dec 7. Not a configured limit. */}
+{/* 15 Dec (jphenow): ran this page against prod, reaching _api.internal:4280 by name and by fdaa: address: labels (all must match), name_prefix, exact and wildcard destinations, ports, PATCH, PUT, DELETE. An open connection closed 61 s after its Sprite lost the label, and within seconds of DELETE, which also removed the peer. Not run: allow_all, .flycast, flympg.net, the 256 cap, the 15-minute idle close. */}
 - **Separate from egress policy.** Your Sprite's egress policy governs connections to the Internet. The Fly network connection is governed only by its access policy and destinations.
 
 ## Related documentation
