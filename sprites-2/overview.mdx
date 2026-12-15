@@ -81,27 +81,43 @@ curl -sS "https://api.sprites.dev/v1/sprites" \
   -H "Sprites-Api-Version: 2026-12-01"
 ```
 
+## If you used the Sprites 2 beta
+
+Nothing changes for organizations that joined the beta. Your organization, its Sprites and its tokens keep working as they are, and the organization isn't merged into any other.
+
+- **API header.** Switch to `Sprites-Api-Version: 2026-12-01` when it suits you. The `Sprites-Api-Beta: 2026-12-01` header still works.
+- **OpenAPI description.** It's now at `https://api.sprites.dev/openapi.json?version=2026-12-01`. The beta address, with `?version=beta-2026-12-01`, still works.
+- **Feature guides.** The guides from the beta site are moving into these docs.
+{/* Jon, Discourse 11328 post 7 (9 Dec): "Beta orgs: stay as they are; no folding into the parent." Header: #301. OpenAPI: sprites-api open_api_controller.ex serves a graduated version under both its date and beta-<date>. TODO(Jon): does anything else change for beta orgs at GA, such as the running-Sprites limit or billing? Add a bullet for each answer. TODO: drop the guides bullet if #300 isn't merged by GA, or link it once it is. */}
+
 ## Limits
 
 | Limit | Value |
 |-------|-------|
 | Default size | 8 CPUs, 8 GB RAM, 100 GB disk |
-{/* sprites-api#2674 (v0.5.2, 14 Dec): default RAM 4096 to 8192 MB (@default_compute_ram_mb); ssh docs "max_ram_gb ... Default 8". */}
 | Maximum size | 16 vCPUs, 32 GB RAM |
 | Durable root disk | Up to 1 TB |
 | Ephemeral disk | Up to 100 GB |
 | Checkpoints kept | The last 100 for each Sprite |
+| Sprite creates | 10 a minute by default; paid plans allow more |
+| Running Sprites | 10 at once by default; paid plans allow more |
 | Checkpoint, restore and fork operations | 30 per minute |
 | Fork depth | 8 ancestors |
 | Live forks from one checkpoint | 10,000 |
 | Concurrent exec sessions | 32 for each Sprite |
+| Exec command run time, over SSH and the HTTP API | 30 seconds by default, up to 10 minutes with `timeout_ms` |
 | Suspend (saving memory) | Sprites with 16 GB of memory or less |
 | Token lifetime | 365 days at most |
 | Connector request body | 32 MB |
 | Sprite URL requests | 100 MB request body, 5 GiB response, 100 seconds to the first byte |
 | Region | Virginia (`iad`) only |
+{/* sprites-api#2674 (v0.5.2, 14 Dec): default RAM 4096 to 8192 MB (@default_compute_ram_mb); ssh docs "max_ram_gb ... Default 8". */}
 
 {/* Sprite URL limits: Chris's 4 Dec release notes, sprites-api#2280 (match Cloudflare). */}
+
+{/* Create and running limits: sprites-api lib/sprites/plans.ex (plan defaults; a Fly plan or an admin override can change them) and Sprites.ProviderOrg (429 rate_limited / org_limit_exceeded, both with Retry-After). */}
+
+Past the create or running limit, the API answers `429` with a `Retry-After` header that says how many seconds to wait.
 
 Forks stay within the organization that owns the checkpoint.
 
@@ -118,7 +134,9 @@ Usage is billed per second, with no minimum. CPU, memory and hot storage bill wh
 | Hot storage: data in the local cache while the Sprite is awake | $0.000683 per GiB-hour ($0.50 per GiB-month) |
 | Cold storage, for as long as you keep it | $0.000027 per GiB-hour ($0.02 per GiB-month) |
 | Storage writes and listings | $0.005 per 1,000 requests |
-| Storage egress | $0.09 per GiB |
+| Storage egress | Free |
+
+{/* Chris McCord, 14 Dec (#fly-sprites): storage egress is now $0.00, was $0.09 per GiB. */}
 
 {/* Gary, 30 Nov: rates match fly.io/pricing and are fine to change. His meter is "Reserved RAM", but Matt asked for "on request" wording, not "reservation". His table also has storage request and egress meters (writes/listings $0.005 per 1,000, egress $0.09/GiB). Gary and Jon, 30 Nov: call them "storage", never S3 (the backend is Tigris today and may change). Gary, 2 Dec: storage writes/listings and egress are billable to users. */}
 
@@ -149,4 +167,5 @@ These aren't part of Sprites 2 yet:
 
 - Run `ssh docs@sprites.dev` for the full Sprites 2 reference, written for people and agents. You don't need an account.
 - [Get started with Sprites 2](/sprites-2/getting-started) walks you through your first Sprite.
+- [Troubleshoot Sprites 2](/sprites-2/troubleshooting) covers common problems and error codes.
 - Report problems through the [Fly.io support portal](https://fly.io/dashboard/support).

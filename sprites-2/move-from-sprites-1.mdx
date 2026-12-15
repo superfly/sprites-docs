@@ -201,6 +201,7 @@ Rules:
 - Use `fly sprites` (flyctl v0.5.34 or later) for both Sprites. Don't use the
   `sprite` CLI: it can't reach Sprites in an org that has Sprites 2.
 - Never change, stop or delete the old Sprite. It keeps running until I switch.
+  Temporary files in its /tmp are fine; delete them when you're done.
 - Ask me before anything that restarts the new Sprite, makes a URL public,
   or deletes files.
 - Don't print secrets, tokens or the contents of .env files.
@@ -222,17 +223,20 @@ Steps:
 4. Install the packages the new Sprite is missing. Replace any
    /.sprite/languages/... paths with plain command names (Sprites 2 uses mise).
 5. Create the same services with the same names, ports and commands.
-   Check they run with `sprite-env services list`.
+   Check they run with `sprite-env services list`. A new Sprite has a
+   built-in `http` service on port 8080 with no command; a service you
+   create on 8080 takes over the Sprite's URL.
 6. If my code calls connectors, change https://api.sprites.dev/v1/gateway
    to http://sprite.internal/v1/gateway, and show me each change.
 7. If the old Sprite has a network policy or a public URL, tell me, and
    set them on the new Sprite only after I say yes.
-8. Test the new Sprite: hit its URL or run the app's own checks. Report what
-   works and what doesn't.
+8. Test the new Sprite: run the app's own checks, and curl its services
+   from inside the Sprite. A private Sprite URL needs a browser login, so
+   ask me to open it. Report what works and what doesn't.
 9. When I confirm it works, create a checkpoint:
    `fly sprites checkpoint create -o MY_ORG -s NEW_NAME --comment before-switch`.
    Don't delete the old Sprite. Tell me the command, and I'll run it myself.
 ```
 
 The agent asks before it restarts the new Sprite, makes a URL public or deletes files, and it never changes the old Sprite. Check its plan before you let it go on.
-{/* Draft, 14 Dec. Jon's idea (14 Dec, #fly-sprites). UNTESTED: run it end to end against a fresh Sprites 1 Sprite (switch an org's "New sprites use" to Sprites 1, create one, switch back) before merging. Also check the step 1 SSH check and that the .md URL resolves after the GA stack merges. */}
+{/* 15 Dec: tested once end to end with Claude Code, from a laptop, on a fresh Sprites 1 Sprite seeded with an app, a dotfile, 30 small files, a 2 MB binary, an apt package and a service on 8080. All app files matched, the service ran, the URL showed the app, and the old Sprite was untouched. Fixes from that run: allow /tmp files on the old Sprite, mention the built-in http service, and have the person check a private URL in a browser (an org token gets 401). Jon's idea (14 Dec, #fly-sprites). */}
