@@ -3,7 +3,7 @@ export const BillingCalculator = () => {
   const RAM_GB = 4;
   const HOURLY_RATES = { cpu: 0.07, ram: 0.04375, storage: 0.02 };
   const PLAN = { name: "Level 10", price: 20, maxSprites: 10, cpuHours: 450, ramGBHours: 1800, storageGB: 50 };
-  const PAYG = { name: "Pay As You Go", price: 0, maxSprites: 3, cpuHours: 0, ramGBHours: 0, storageGB: 0 };
+  const PAYG = { name: "Starter", price: 0, maxSprites: 3, cpuHours: 0, ramGBHours: 0, storageGB: 0 };
 
   const [billingMode, setBillingMode] = useState("payg");
   const [sprites, setSprites] = useState(1);
@@ -52,7 +52,7 @@ export const BillingCalculator = () => {
             cursor: "pointer",
           }}
         >
-          Pay As You Go
+          Starter
         </button>
         <button
           type="button"
