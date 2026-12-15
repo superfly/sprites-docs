@@ -174,6 +174,8 @@ Adding rules to a Sprite that has none restarts it. `fly sprites` asks before it
 - **Reading files through the API.** `fs/read` and `fs/list` don't exist in Sprites 2. Use `scp`, SFTP or `fly sprites exec`.
 - **The `sprite` CLI.** It doesn't work with Sprites 2. Use `fly sprites` in flyctl v0.5.34 or later. `fly sprites file push` copies files up to 16 MiB to a Sprites 2 Sprite, and `fly sprites file pull` copies files back without that limit. To push larger files, use `scp` or SFTP to the Sprite's address.
   {/* Jae, 14 Dec: the sprite CLI won't support Sprites 2. 14 Dec, tested live from a Mac: fly v0.5.34 pushed and pulled a small file intact (written as root:root); a 150 MB push got HTTP 413, matching the 16 MiB fs/write limit in ssh docs "Files". sprite CLI 2026-12-02: push "directory /tmp does not exist", pull "file does not exist". flyctl#6066. */}
+- **Port forwarding.** Use `fly sprites proxy 5432` (flyctl v0.5.34 or later) in place of `sprite proxy 5432`. The Sprite's image needs `bash`.
+  {/* 15 Dec (jphenow): fly v0.5.34 `sprites proxy 18391:8391` served an HTTP 200 from a Sprites 2 Sprite. flyctl#6087: each connection runs a bash relay over exec. */}
 - **Connectors.** Inside a Sprites 2 Sprite, call the gateway at `http://sprite.internal/v1/gateway` instead of `https://api.sprites.dev/v1/gateway`. The rest of the path stays the same. For example, list the connectors the Sprite can use with `curl -sS http://sprite.internal/v1/gateway/list`.
 - **Tokens and the API.** New tokens start with `fm2_`, and tokens limited to certain Sprites can't control Sprites 2 Sprites. Send the Sprites 2 API version header with every request. See [Get access](/sprites-2/overview#get-access).
 
