@@ -17,7 +17,7 @@ There's no automatic way to move a Sprite from Sprites 1 to Sprites 2. You creat
 | Services | You create them again |
 | Labels, URL settings and network policy | You set them again. See [Set the network policy again](#set-the-network-policy-again). |
 | Checkpoints | They don't move. Create new ones once the Sprite is set up. |
-| Tokens and connectors | In the same organization, they stay, except tokens limited to certain Sprites. Code that calls a connector needs a new gateway URL, as described below. In a separate Sprites 2 organization, they don't move. |
+| Tokens and connectors | In the same organization, they stay, except tokens limited to certain Sprites. Code that calls a connector needs a [new gateway URL](/sprites-2/connectors). In a separate Sprites 2 organization, they don't move. |
 
 Read [How Sprites 2 differs from Sprites 1](/sprites-2/overview#how-sprites-2-differs-from-sprites-1) before you start. If your code calls the Sprites API, it needs changes too.
 
@@ -174,7 +174,7 @@ Adding rules to a Sprite that has none restarts it. `fly sprites` asks before it
 - **Reading files through the API.** `fs/read` and `fs/list` don't exist in Sprites 2. Use `scp`, SFTP or `fly sprites exec`.
 - **The `sprite` CLI.** It doesn't work with Sprites 2. Use `fly sprites` in flyctl v0.5.34 or later. `fly sprites file push` and `fly sprites file pull` copy files up to 16 MiB to and from a Sprites 2 Sprite. For larger files, use `scp` or SFTP to the Sprite's address.
   {/* Jae, 14 Dec: the sprite CLI won't support Sprites 2. 14 Dec, tested live from a Mac: fly v0.5.34 pushed and pulled a small file intact (written as root:root); a 150 MB push got HTTP 413, matching the 16 MiB fs/write limit in ssh docs "Files". sprite CLI 2026-12-02: push "directory /tmp does not exist", pull "file does not exist". flyctl#6066. */}
-- **Connectors.** Inside a Sprites 2 Sprite, call the gateway at `http://sprite.internal/v1/gateway` instead of `https://api.sprites.dev/v1/gateway`. The rest of the path stays the same. Run `sprite-env connectors list` inside the new Sprite to check its access. See [Find and use connectors](/sprites-2/connectors).
+- **Connectors.** Inside a Sprites 2 Sprite, call the gateway at `http://sprite.internal/v1/gateway` instead of `https://api.sprites.dev/v1/gateway`. The rest of the path stays the same. For example, list the connectors the Sprite can use with `curl -sS http://sprite.internal/v1/gateway/list`.
 - **Tokens and the API.** New tokens start with `fm2_`, and tokens limited to certain Sprites can't control Sprites 2 Sprites. Send the Sprites 2 API version header with every request. See [Get access](/sprites-2/overview#get-access).
 
 ## Switch over

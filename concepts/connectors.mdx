@@ -78,7 +78,7 @@ Once the policy grants access, a Sprite calls the connector by hitting the gatew
 | Sprites 2 | `http://sprite.internal/v1/gateway/<provider>/<connection_id>/<path>` |
 | Sprites 1 | `https://api.sprites.dev/v1/gateway/<provider>/<connection_id>/<path>` |
 
-Don't add an `Authorization` header. The gateway identifies the calling Sprite and forwards the path after the connector ID to the provider with the stored credential attached.
+No `Authorization` header — the gateway knows which Sprite is calling. Whatever path you append after the connector ID gets forwarded to the provider with the stored credential attached.
 
 For example, if you set up a GitHub connector and granted access to Sprites with the `github` label, from a Sprites 2 Sprite:
 
