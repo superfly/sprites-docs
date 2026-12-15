@@ -100,6 +100,8 @@ Nothing changes for organizations that joined the beta. Your organization, its S
 | Durable root disk | Up to 1 TB |
 | Ephemeral disk | Up to 100 GB |
 | Checkpoints kept | The last 100 for each Sprite |
+| Sprite creates | 10 a minute by default; paid plans allow more |
+| Running Sprites | 10 at once by default; paid plans allow more |
 | Checkpoint, restore and fork operations | 30 per minute |
 | Fork depth | 8 ancestors |
 | Live forks from one checkpoint | 10,000 |
@@ -111,6 +113,10 @@ Nothing changes for organizations that joined the beta. Your organization, its S
 | Region | Virginia (`iad`) only |
 
 {/* Sprite URL limits: Chris's 4 Dec release notes, sprites-api#2280 (match Cloudflare). */}
+
+{/* Create and running limits: sprites-api lib/sprites/plans.ex (plan defaults; a Fly plan or an admin override can change them) and Sprites.ProviderOrg (429 rate_limited / org_limit_exceeded, both with Retry-After). */}
+
+Past the create or running limit, the API answers `429` with a `Retry-After` header that says how many seconds to wait.
 
 Forks stay within the organization that owns the checkpoint.
 
