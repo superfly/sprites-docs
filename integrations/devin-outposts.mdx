@@ -34,9 +34,9 @@ Devin puts an idle session to sleep after a few minutes. A session terminated wh
 You need:
 
 - A **Devin plan with Outposts**: Pro, Max or Teams.
-- A **Sprites 2 organization** and a token for it. Create one in the Fly.io dashboard at `fly.io/dashboard/ORG/sprites`.
+- A **Sprites 2 organization**.
 - [`flyctl`](https://fly.io/docs/flyctl/install/) and a Fly.io organization to run the orchestrator's Machine in.
-- The [Sprites CLI](/quickstart), to narrow the token.
+- [`flyctl`](https://fly.io/docs/flyctl/install/) v0.5.34 or later, to create the narrowed Sprites token. The `sprite` CLI doesn't work with Sprites 2.
 
 ## Deploy a shared outpost
 
@@ -45,13 +45,13 @@ You need:
     In Devin, open **Settings → Environment → Outposts** and create a shared Linux outpost. Copy its token, or create a v3 service-user token with **Outposts write**.
   </Step>
   <Step title="Narrow the Sprites token">
-    Limit the token to Sprites whose names start with `outpost-`, so the orchestrator can't see or change any other Sprite in the organization:
+    Create a Sprites token limited to Sprites whose names start with `outpost-`, so the orchestrator can't see or change any other Sprite in the organization:
 
     ```bash
-    sprite token attenuate --name-prefix outpost- - < token.txt
+    fly tokens create sprites --org my-org --name devin-outposts --name-prefix outpost-
     ```
 
-    Use the printed token as `SPRITE_TOKEN` below. A narrowed token stops working when the token it came from is revoked.
+    Use the printed token as `SPRITE_TOKEN` below. To revoke it, revoke `devin-outposts` in the organization's Sprites tokens.
   </Step>
   <Step title="Deploy the orchestrator">
     ```bash
@@ -120,14 +120,14 @@ mkdir -p ~/outpost && cd ~/outpost
 devin worker start --outpost=my-sprite
 ```
 
-Run the worker as a [service](/concepts/services) so it survives the console session, and [keep the Sprite running](/keeping-sprites-running) while it serves.
+Run the worker as a [service](/concepts/services) so it survives the console session, and hold the Sprite awake while it serves with `sprite-env keep-awake`. Sprites 2 has no Tasks API.
 
 ## Limitations
 
 - Linux only. Sprites don't run macOS or Windows outposts.
 - A session's `spec.image` (a prebuilt organization image) is ignored; sessions run in the template.
 - Browser and computer-use features need Chrome and a display in the template, which `TEMPLATE_SETUP` can install.
-- Forks count toward the Sprites 2 [limits](/sprites-2/overview#limits-during-the-beta), including checkpoint, restore and fork operations per minute.
+- Forks count toward the Sprites 2 [limits](/sprites-2/overview#limits), including checkpoint, restore and fork operations per minute.
 
 ## Troubleshooting
 
@@ -135,7 +135,7 @@ Run the worker as a [service](/concepts/services) so it survives the console ses
 |---|---|---|
 | Sessions stay queued | The orchestrator isn't running, or `OUTPOST` names a different outpost | Check `fly logs` for `serving outpost ...` and the outpost id |
 | The orchestrator logs 403 from Sprites | `SPRITE_TOKEN` is narrowed to a different prefix than `SPRITE_PREFIX` | Narrow the token to the same prefix |
-| Fork fails on the first session | The organization isn't on Sprites 2 | Use a Sprites 2 organization's token |
+| Fork fails on the first session | The organization isn't on Sprites 2 | Use a token for a Sprites 2 organization |
 | A resumed session asks you to start a new one | Its Sprite was deleted after `IDLE_SPRITE_TTL_HOURS` | Raise the TTL to keep sleeping sessions resumable longer |
 
 ## Related documentation

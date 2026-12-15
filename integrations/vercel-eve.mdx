@@ -77,7 +77,7 @@ You need:
 | `idleTimeoutMs` | `300000` | How long a session stays idle before its Sprite is suspended. `false` leaves the Sprite to pause itself |
 | `suspendOnStop` | `false` | Suspend on `sandbox.stop()` instead of waiting for the Sprite to pause itself |
 
-Session Sprites are named `<namespace>-<hash of session id>` and templates `<namespace>-tpl-<key>`, so a token narrowed to that prefix is enough: `sprite token attenuate --name-prefix eve- - < token.txt`.
+Session Sprites are named `<namespace>-<hash of session id>` and templates `<namespace>-tpl-<key>`, so a token narrowed to that prefix is enough: `fly tokens create sprites --org my-org --name eve --name-prefix eve-` (flyctl v0.5.34 or later).
 
 ## Network policy
 
@@ -88,7 +88,7 @@ Session Sprites are named `<namespace>-<hash of session id>` and templates `<nam
 - Old template Sprites aren't deleted when the agent's template changes. Remove unused `<namespace>-tpl-*` Sprites yourself.
 - The network policy is applied just after the Sprite is created. If the process crashes between the two, the Sprite is left unrestricted.
 - Files are written one exec call per file, so seeding many files is slow.
-- Forks count toward the Sprites 2 [limits](/sprites-2/overview#limits-during-the-beta), including checkpoint, restore and fork operations per minute.
+- Forks count toward the Sprites 2 [limits](/sprites-2/overview#limits), including checkpoint, restore and fork operations per minute.
 
 ## Related documentation
 
