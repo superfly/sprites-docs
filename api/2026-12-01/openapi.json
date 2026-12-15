@@ -1507,10 +1507,18 @@
         "type": "object"
       },
       "ExecOutputEvent": {
-        "description": "Output as it arrives, as text.",
+        "description": "Output as it arrives: text, or base64 if the request set `output_encoding`. Each event's `data` is encoded on its own.",
         "properties": {
           "data": {
             "type": "string"
+          },
+          "encoding": {
+            "description": "`base64` when `data` is base64. Absent for text.",
+            "type": "string"
+          },
+          "lossy": {
+            "description": "`data` had bytes that aren't valid UTF-8; each invalid sequence was replaced with U+FFFD. Absent otherwise.",
+            "type": "boolean"
           },
           "type": {
             "$ref": "#/components/schemas/ExecOutputEventType"
@@ -1555,11 +1563,19 @@
             "type": "object"
           },
           "max_output_bytes": {
-            "description": "Keep at most this much output. Default 1048576.",
+            "description": "Keep at most this many bytes each of stdout and stderr in the final `exec` event. Default 1048576 (1 MiB), at most 10485760 (10 MiB). The `stdout` and `stderr` events carry all the output; with `stream` set to `false`, output past the limit is dropped.",
             "type": "integer"
           },
+          "output_encoding": {
+            "$ref": "#/components/schemas/ExecRequestOutputEncoding",
+            "description": "How `stdout` and `stderr` are sent. `text`, the default, replaces bytes that aren't valid UTF-8 and marks the event `lossy`. `base64` sends the exact bytes."
+          },
+          "stream": {
+            "description": "`false` leaves out the `stdout` and `stderr` events. Default true.",
+            "type": "boolean"
+          },
           "timeout_ms": {
-            "description": "Kill the command after this many milliseconds. Default 30000 (30 seconds), at most 600000 (10 minutes). Also accepted in the JSON body.",
+            "description": "Kill the command after this many milliseconds. Default 30000 (30 seconds), at most 600000 (10 minutes).",
             "type": "integer"
           },
           "tty": {
@@ -1567,12 +1583,19 @@
             "type": "boolean"
           },
           "user": {
-            "description": "Run as this user instead of the image's default user: a user name, a uid, or `user:group`. A user the image doesn't have fails the command. Also accepted in the JSON body.",
+            "description": "Run as this user instead of the image's default user: a user name, a uid, or `user:group`. A user the image doesn't have fails the command.",
             "type": "string"
           }
         },
         "required": [],
         "type": "object"
+      },
+      "ExecRequestOutputEncoding": {
+        "enum": [
+          "text",
+          "base64"
+        ],
+        "type": "string"
       },
       "ExecResultEvent": {
         "description": "The final event: the command's exit status and collected output. A command still running at `timeout_ms` is killed and the stream ends with an `exec_timeout` error instead.",
@@ -1583,8 +1606,16 @@
             },
             "type": "array"
           },
+          "encoding": {
+            "description": "`base64` when `stdout` and `stderr` are base64. Absent for text.",
+            "type": "string"
+          },
           "exit_status": {
             "type": "integer"
+          },
+          "lossy": {
+            "description": "`stdout` or `stderr` had bytes that aren't valid UTF-8; each invalid sequence was replaced with U+FFFD. Absent otherwise.",
+            "type": "boolean"
           },
           "name": {
             "type": "string"
@@ -1599,7 +1630,7 @@
             "type": "string"
           },
           "truncated": {
-            "description": "Output beyond `max_output_bytes` was dropped.",
+            "description": "`stdout` or `stderr` here was cut at `max_output_bytes`. The `stdout` and `stderr` events carry all the output; if `stream` was `false`, the rest was dropped.",
             "type": "boolean"
           },
           "type": {
@@ -8485,7 +8516,7 @@
         ]
       },
       "post": {
-        "description": "Returns once the Sprite is running, or created with `start: false`. Pulling a new image can take minutes. Commands run as the image's default user: `sprite` in the base image, root in most others.\n\nAn organization's plan sets how fast it can create Sprites and how many can run at once (by default 10 creates a minute and 10 running). Past either limit the create answers 429 with a `Retry-After` header: `rate_limited` for the create rate (`details.setting` is `sprite_creates_per_minute`, and `details.retry_ms` says when the window reopens), or `org_limit_exceeded` for running Sprites (`details.setting` is `max_active_sprites`). A Sprites 1 create answers `sprite_creation_rate_limited` or `concurrent_sprite_limit_exceeded` instead.",
+        "description": "Returns once the Sprite is running, or created with `start: false`. Pulling a new image can take minutes. Commands run as the image's default user: `sprite` in the base image, root in most others.\n\nAn organization's plan sets how fast it can create Sprites and how many can run at once (by default 10 creates a minute and 10 running). Past either limit the create answers 429 with a `Retry-After` header: `rate_limited` for the create rate (`details.setting` is `sprite_creates_per_minute`, and `details.retry_ms` says when the window reopens), or `org_limit_exceeded` for running Sprites (`details.setting` is `max_active_sprites`). A Sprites 1 create answers `sprite_creation_rate_limited` or `concurrent_sprite_limit_exceeded` instead.\n\nA name already in use answers 409 with `code` `already_exists`; a name whose Sprite is still being deleted answers 409 `name_being_deleted` with `retryable` true.",
         "operationId": "create_sprite",
         "parameters": [
           {
@@ -8748,6 +8779,7 @@
         ]
       },
       "get": {
+        "description": "A Sprite the token cannot see answers 404 with `code` `not_found`.",
         "operationId": "get_sprite",
         "parameters": [
           {
@@ -11134,7 +11166,7 @@
         ]
       },
       "post": {
-        "description": "Streams `exec_status`, `stdout` and `stderr` events, then a final `exec` event with `exit_status`. Output should be text; write binary output to a file and read it with `base64`. Exec starts a stopped Sprite.\n\nThe JSON body takes `argv` (up to 128 arguments) or `command` (one string run as `/bin/sh -lc COMMAND`), and optionally `cwd`, `env` (`{\"KEY\": \"value\"}`, up to 64), `user`, `timeout_ms`, `max_output_bytes` and `stream` (`false` sends only the final event).\n\nA command is killed after 30 seconds unless `timeout_ms` sets a longer limit, up to 600000 (10 minutes); a larger value is refused with `timeout_ms_too_large`. A killed command's stream ends with an `exec_timeout` error.",
+        "description": "Streams `exec_status`, `stdout` and `stderr` events, then a final `exec` event with `exit_status`. Output is sent as text: each sequence of bytes that isn't valid UTF-8 is replaced with U+FFFD and the event is marked `lossy`. For the exact bytes, set `output_encoding` to `base64`: `data`, `stdout` and `stderr` are then base64 and each event says `\"encoding\": \"base64\"`. Decode each event's `data` on its own. Exec starts a stopped Sprite.\n\nThe JSON body takes `argv` (up to 128 arguments) or `command` (one string run as `/bin/sh -lc COMMAND`), and optionally `dir`, `env` (`{\"KEY\": \"value\"}`, up to 64), `user`, `timeout_ms`, `max_output_bytes`, `output_encoding` and `stream` (`false` leaves out the `stdout` and `stderr` events).\n\nA command is killed after 30 seconds unless `timeout_ms` sets a longer limit, up to 600000 (10 minutes); a larger value is refused with `timeout_ms_too_large`. A killed command's stream ends with an `exec_timeout` error.",
         "operationId": "exec_command",
         "parameters": [
           {
