@@ -110,12 +110,18 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
   <Step title="Let it go to sleep">
     Do nothing. After 30 seconds without activity, it suspends. To check:
 
-    ```bash
+    <CodeGroup>
+    ```bash SSH
     ssh my-org@sprites.dev sprite get api
     ```
 
-    Look for `"status":"suspended"`. A Sprite that can't be suspended, or that's set to warm-stop when idle, shows `"status":"warm_stopped"`.
-    {/* 15 Dec: tested on a Sprites 2 org. three times, GET /v1/sprites/NAME answered "running" for a Sprite that sprite get showed as suspended, read before and after the SSH call. A bug; the Sprites team has a fix in review. Put the HTTP tab back once it's deployed. */}
+    ```bash HTTP API
+    curl -sS "$API/sprites/api" -H "$AUTH" -H "$API_VERSION" | jq .status
+    ```
+    </CodeGroup>
+
+    Look for `"suspended"`. A Sprite that can't be suspended, or that's set to warm-stop when idle, shows `warm_stopped` over SSH, or `warm` over HTTP. Over HTTP, read the top-level `status`: the response also has a `vm_snapshot.status`, which can say `running` while the Sprite is suspended.
+    {/* 15 Dec: HTTP top-level status was "suspended" while vm_snapshot.status was "running" (Jon's tip in #fly-sprites). An earlier test grepped the first "status" and misread the snapshot one. */}
   </Step>
 
   <Step title="Wake it by using it">
