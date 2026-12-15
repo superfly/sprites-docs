@@ -255,6 +255,26 @@ Errors that happen before the stream starts use normal HTTP status codes, such a
 When you pipe SSH control plane output into `jq`, use `ssh -T`. Forcing a terminal with `ssh -t` can garble the output.
 </Tip>
 
+## Get binary output from a command
+
+Exec sends a command's output as JSON text. Bytes that aren't valid UTF-8 are replaced with `�`, and the event has `"lossy": true`. To get the exact bytes over HTTP, set `output_encoding` to `base64`:
+
+```bash
+curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$BETA" -H "$JSON" \
+  -d '{"argv":["cat","/tmp/app.tar"],"output_encoding":"base64","stream":false,"max_output_bytes":10485760}' \
+  | jq -r 'select(.type == "exec") | .stdout' | base64 -d > app.tar
+```
+
+`stdout`, `stderr` and each event's `data` are then base64, and the event has `"encoding": "base64"`. If you read the stream as it arrives, decode each event's `data` on its own.
+
+The final event keeps 1 MiB each of stdout and stderr unless you set `max_output_bytes`, up to 10485760 (10 MiB). If it had to cut either one, it has `"truncated": true`. The `stdout` and `stderr` events, which `"stream":false` leaves out, carry all the output. To copy larger files, use `scp`.
+
+Over SSH, `sprite exec` always sends text. Run the command at the Sprite's own address to get the exact bytes:
+
+```bash
+ssh dev--default--my-org@sprites.dev 'cat /tmp/app.tar' > app.tar
+```
+
 ## Next steps
 
 - Read the [Sprites 2 overview](/sprites-2/overview) for limits and what's not in the beta yet.
