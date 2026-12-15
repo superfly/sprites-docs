@@ -4,9 +4,9 @@ sidebarTitle: "Automations"
 description: "Wake a Sprites 2 Sprite or run a command in it on a cron schedule, in any time zone. A sleeping Sprite wakes for the run and can go back to sleep afterward."
 ---
 
-<Warning>
-Sprites 2 is in public beta. This page applies only to Sprites 2. Automations aren't available in Sprites 1.
-</Warning>
+<Note>
+This page applies only to Sprites 2. Automations aren't available in Sprites 1.
+</Note>
 
 An automation runs on a cron schedule and does one thing when it's due: it wakes the Sprite, or it runs a command in it. The Sprite doesn't have to be awake. If it's asleep when an automation is due, it wakes up for the run, and an automation that runs a command can put it back to sleep when the command finishes.
 
@@ -22,7 +22,7 @@ The examples use the HTTP API. Set these variables once, the same way as in [Get
 export SPRITES_TOKEN=...   # your organization token
 API=https://api.sprites.dev/v1
 AUTH="Authorization: Bearer $SPRITES_TOKEN"
-BETA="Sprites-Api-Beta: 2026-12-01"
+API_VERSION="Sprites-Api-Version: 2026-12-01"
 JSON="Content-Type: application/json"
 ```
 
@@ -43,7 +43,7 @@ A scoped token works if it allows the `automations` action on the Sprite. To cre
 Create an automation with `PUT` to its name. This one wakes `dev` at 9:00 every weekday, New York time:
 
 ```bash
-curl -sS -X PUT "$API/sprites/dev/automations/morning" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X PUT "$API/sprites/dev/automations/morning" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"when":{"type":"cron","expression":"0 9 * * MON-FRI","timezone":"America/New_York"}}'
 ```
 
@@ -92,7 +92,7 @@ Automation names start with a letter or digit and can contain letters, digits, `
 An `exec` action runs a command in the Sprite. This one appends the date to a log file at 2:30 every night, London time, and puts the Sprite back to sleep if the automation had to wake it:
 
 ```bash
-curl -sS -X PUT "$API/sprites/dev/automations/nightly-report" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X PUT "$API/sprites/dev/automations/nightly-report" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{
     "when": {"type":"cron","expression":"30 2 * * *","timezone":"Europe/London"},
     "action": {
@@ -156,7 +156,7 @@ An exec automation runs its command whether the Sprite was asleep or already awa
 To test an automation without waiting for its schedule, run it now:
 
 ```bash
-curl -sS -X POST "$API/sprites/dev/automations/nightly-report/run" -H "$AUTH" -H "$BETA"
+curl -sS -X POST "$API/sprites/dev/automations/nightly-report/run" -H "$AUTH" -H "$API_VERSION"
 ```
 
 The API responds with `202` and the automation, with `last_triggered_at` set to the current time. Running it now doesn't move its schedule, and it works on a paused automation too.
@@ -164,7 +164,7 @@ The API responds with `202` and the automation, with `last_triggered_at` set to 
 `202` means the run started, not that it finished. Get the automation to see how the run went:
 
 ```bash
-curl -sS "$API/sprites/dev/automations/nightly-report" -H "$AUTH" -H "$BETA"
+curl -sS "$API/sprites/dev/automations/nightly-report" -H "$AUTH" -H "$API_VERSION"
 ```
 
 ```json
@@ -221,7 +221,7 @@ Only one automation action runs on a Sprite at a time. If another automation is 
 ## List automations
 
 ```bash
-curl -sS "$API/sprites/dev/automations" -H "$AUTH" -H "$BETA"
+curl -sS "$API/sprites/dev/automations" -H "$AUTH" -H "$API_VERSION"
 ```
 
 The response has the same automation objects in a `data` list:
@@ -277,7 +277,7 @@ The response has the same automation objects in a `data` list:
 To pause an automation, set `enabled` to `false`:
 
 ```bash
-curl -sS -X PATCH "$API/sprites/dev/automations/morning" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X PATCH "$API/sprites/dev/automations/morning" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"enabled":false}'
 ```
 
@@ -286,7 +286,7 @@ A paused automation keeps its settings and history, and you can still run it now
 To delete an automation:
 
 ```bash
-curl -sS -X DELETE "$API/sprites/dev/automations/morning" -H "$AUTH" -H "$BETA"
+curl -sS -X DELETE "$API/sprites/dev/automations/morning" -H "$AUTH" -H "$API_VERSION"
 ```
 
 The API responds with `204` and no body.
