@@ -181,7 +181,7 @@ Streamed responses report errors inside the stream, so check the last line. See 
 | `ephemeral_disk` | The Sprite's disk is ephemeral | Ephemeral Sprites can't be checkpointed, restored or forked |
 | `unsupported_on_sprites_2` | That Sprites 1 operation, such as `fs/read`, `fs/list` or `services/signal`, doesn't exist on Sprites 2 | Use `fly sprites exec`, `fly sprites file`, `scp` or SFTP |
 | `compute_provider_not_enabled` | Sprites 2 isn't turned on for this organization | See [Get access](/sprites-2/overview#get-access) |
-{/* Meanings paraphrase public_message_for_code in sprites-api lib/sprites/errors.ex (14 Dec). unsupported_on_sprites_2 (409) comes from sprites-api#2672; until it deploys, those paths answer a plain 404. */}
+{/* Meanings paraphrase public_message_for_code in sprites-api lib/sprites/errors.ex (14 Dec). unsupported_on_sprites_2 (409) comes from sprites-api#2672, live 15 Dec. With the Sprites-Api-Version: 2026-12-01 header, fs/read and fs/list answer a plain 404 instead. */}
 
 ## Get help
 
