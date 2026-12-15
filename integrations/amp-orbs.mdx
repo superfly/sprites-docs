@@ -28,6 +28,7 @@ You need:
 
 - macOS or Linux (Windows through WSL), with Git and **Node.js 22 or newer**.
 - A **Fly.io account** with a payment method on file. Setup can create the account.
+- **flyctl v0.5.34 or newer**, if it's already installed. Setup installs flyctl in the checkout when it's missing, and uses your Fly.io login for Sprites.
 - A **Sprites 2 organization**.
 - An **Amp account**. Setup signs you in if needed.
 
@@ -44,7 +45,7 @@ You don't need Docker, the Amp CLI, or any tokens copied by hand.
     ```
   </Step>
   <Step title="Follow the prompts">
-    Setup asks you to connect your Fly.io account, choose the Sprites 2 organization and authorize Sprites, then pick a provider name and whether it belongs to you or an Amp workspace. Review the deployment and costs, and sign in to Amp if asked.
+    Setup asks you to connect your Fly.io account and choose the Sprites 2 organization, then pick a provider name and whether it belongs to you or an Amp workspace. Review the deployment and costs, and sign in to Amp if asked.
 
     Setup creates the Amp provider, makes it your personal or workspace default, and deploys the dispatcher. Setting a workspace default requires a workspace admin.
   </Step>
@@ -90,7 +91,7 @@ Setup warns on any run once the credential has fewer than 14 days left. Before `
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Setup says Sprites access isn't ready | The organization isn't on Sprites 2 | Choose a Sprites 2 organization and rerun `./setup` |
+| Setup says Sprites access isn't ready | flyctl is older than v0.5.34, or the organization isn't on Sprites 2 | Run `fly version upgrade` or choose a Sprites 2 organization, then rerun `./setup` |
 | Fly won't create the app | The organization has no payment method | Add billing details in the Fly.io dashboard, then rerun `./setup` |
 | New threads don't start Orbs | The dispatcher is down or its credential expired | Run `./setup` to check, and `--rotate-credential` if it reports expiry |
 
