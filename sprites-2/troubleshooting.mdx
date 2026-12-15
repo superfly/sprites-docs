@@ -88,10 +88,9 @@ fly sprites exec -s dev -- ls -la
 
 To copy files:
 
-- To push files up to 16 MiB, use `fly sprites file push`. A larger push fails with `HTTP 413`.
-- To pull files, use `fly sprites file pull`. The 16 MiB limit doesn't apply to it.
-- To push larger files, use `scp` or SFTP to the Sprite's address, `NAME--default--my-org@sprites.dev`. `scp` and SFTP also work for very large pulls.
-{/* 15 Dec (jphenow): fly v0.5.34 pulled a 40 MiB file with the same sha256 (2 of 2) and a 20 MiB push got HTTP 413. On Sprites 2, pull reads over exec and push uses fs/write. Upper limit of pull not measured. */}
+- **Into the Sprite:** use `fly sprites file push` for files up to 16 MiB. A larger push fails with `HTTP 413`, so use `scp` or SFTP to the Sprite's address, `NAME--default--my-org@sprites.dev`.
+- **Out of the Sprite:** use `fly sprites file pull`. The 16 MiB limit doesn't apply. `scp` and SFTP work too.
+{/* 15 Dec (jphenow): fly v0.5.34 pulled files of 40, 100, 200, 500 and 1,000 MiB with matching sha256 (3 of 3 for each size from 100 up), run from another Sprite, not a laptop. A 20 MiB push got HTTP 413. On Sprites 2, pull reads over exec and push uses fs/write. */}
 
 ```bash
 fly sprites file push -s dev ./config.yml /home/sprite/config.yml
