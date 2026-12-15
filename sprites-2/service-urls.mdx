@@ -230,15 +230,15 @@ sprite-env service start http
 
 ## What callers see while a service starts
 
-Services start again on every wake. A request to a service that is still starting waits until it listens.
+Services start again on every wake. A request to a service that is still starting waits until it listens on its port, for up to 60 seconds, or the Sprite's `service_connect_grace_ms` when that's longer.
 
-{/* TODO(verify): the late-Oct SSH reference (s2docs/sprites-docs.txt) disagrees with this table: it says requests wait up to 60 seconds (or service_connect_grace_ms), then get `503 service_start_timeout`, and an unowned port gets `502 service_unreachable`. The guide says 504 after about 30 s and `502 internal_error`. */}
+{/* 15 Dec: matches the API code (Sprites.Sprite.service_start_wait_ms: max of service_connect_grace_ms and 60 s; grace default 5 s) and the current ssh docs SERVICES section. The beta source said 504 after about 30 s and 502 internal_error. */}
 
 | Response | Cause |
 |----------|-------|
-| `504 Gateway Timeout` (after about 30 seconds) | The service didn't start listening in time. |
+| `503 service_start_timeout`, with `Retry-After` | The service didn't start listening in time. A TCP connection is closed instead. |
 | `503 service_not_running` | The service is stopped or crashed. |
-| `502 internal_error` | No service process owns the port. |
+| `502 service_unreachable` | Nothing listens on the port, and no service process owns it. Sprites retries for `service_connect_grace_ms` (5 seconds by default) first. |
 | `404 public_service_not_found` | No service with that name exists on the Sprite. |
 
 ## Things to know about public URLs
