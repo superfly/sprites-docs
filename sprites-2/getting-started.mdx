@@ -259,7 +259,7 @@ If the image can't be used, the create, or a later start, fails with one of thes
 Commands that change a Sprite, such as create, start, stop, exec, checkpoint and fork, stream their results as one JSON object per line. They return HTTP 200 even when they fail, so an error can arrive inside the stream:
 
 ```json
-{"type":"error","error":{"code":"exec_timeout","message":"Command timed out.","request_id":"GN4c..."}}
+{"type":"error","error":{"code":"exec_timeout","message":"Command timed out. Commands stop after 30 seconds unless you set timeout_ms or --timeout-ms (at most 600000).","request_id":"GN4c..."}}
 ```
 
 This one means the command ran past its timeout: 30 seconds, unless you set `timeout_ms`.
