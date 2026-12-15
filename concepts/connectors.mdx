@@ -13,7 +13,7 @@ A connector has three pieces:
 
 1. **A credential** — an OAuth token, your own API key, or a managed provider that's part of your Sprites plan. Stored encrypted in your organization's database. The token itself is never returned by the API.
 2. **An access policy** — rules that decide which of your Sprites may use the connector, and which provider paths they may reach. **Deny-by-default**: a connector with no policy refuses every Sprite.
-3. **A gateway endpoint** — `https://api.sprites.dev/v1/gateway/<provider>/<connection_id>/<path>`. A Sprite calls this URL; Sprites authenticates the call using the requesting Sprite's identity, checks the policy, and forwards to the provider with the stored credential attached.
+3. **A gateway endpoint** — `http://sprite.internal/v1/gateway/<provider>/<connection_id>/<path>` on Sprites 2, or `https://api.sprites.dev/v1/gateway/<provider>/<connection_id>/<path>` on Sprites 1. A Sprite calls this URL; Sprites authenticates the call using the requesting Sprite's identity, checks the policy, and forwards to the provider with the stored credential attached.
 
 The Sprite never holds the provider token. It only knows the connector ID and the gateway URL.
 
@@ -67,23 +67,26 @@ The **Gateway Playground** at the bottom lets you fire a real request from any o
 
 ## Calling a connector from a Sprite
 
-Once the policy grants access, a Sprite calls the connector by hitting the gateway URL:
+Once the policy grants access, a Sprite calls the connector by hitting the gateway URL. The URL depends on which Sprites the Sprite runs on, and each works only from its own:
 
-```
-https://api.sprites.dev/v1/gateway/<provider>/<connection_id>/<path>
-```
+| Sprite | Gateway URL |
+| --- | --- |
+| Sprites 2 | `http://sprite.internal/v1/gateway/<provider>/<connection_id>/<path>` |
+| Sprites 1 | `https://api.sprites.dev/v1/gateway/<provider>/<connection_id>/<path>` |
 
-No `Authorization` header — the gateway identifies the calling Sprite from Fly.io's request signature. Whatever path you append after the connector ID gets forwarded to the provider with the stored credential attached.
+No `Authorization` header — the gateway knows which Sprite is calling. Whatever path you append after the connector ID gets forwarded to the provider with the stored credential attached.
 
-For example, if you set up a GitHub connector and granted access to Sprites with the `github` label:
+For example, if you set up a GitHub connector and granted access to Sprites with the `github` label, from a Sprites 2 Sprite:
 
 ```bash
-curl -X POST "https://api.sprites.dev/v1/gateway/github/conn_gh789abc012/repos/acme/website/issues" \
+curl -X POST "http://sprite.internal/v1/gateway/github/conn_gh789abc012/repos/acme/website/issues" \
   -H "Content-Type: application/json" \
   -d '{"title": "Flaky test in CI", "body": "Opened from a Sprite"}'
 ```
 
-The connector detail page shows the exact gateway URL for each connector — you don't need to construct it by hand.
+On Sprites 1, the same call goes to `https://api.sprites.dev/v1/gateway/github/conn_gh789abc012/repos/acme/website/issues`.
+
+The connector detail page shows the exact gateway URL for each connector — you don't need to construct it by hand. Inside a Sprite, `sprite-env connectors find <provider>` prints the URL for that Sprite.
 
 ## Endpoint allow- and block-lists
 
@@ -137,7 +140,8 @@ Ask in plain language:
 The agent discovers what's available by calling the gateway list endpoint:
 
 ```bash
-curl -s https://api.sprites.dev/v1/gateway/list
+curl -s http://sprite.internal/v1/gateway/list   # Sprites 2
+curl -s https://api.sprites.dev/v1/gateway/list  # Sprites 1
 ```
 
 The response tells the agent which providers are connected (with their `gateway_base_url` and `usage_snippet`) and which are available but not yet set up (with a `setup_url` to share with you). The agent picks the right connector, builds the call against the gateway, and never sees a raw token.
