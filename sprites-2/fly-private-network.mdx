@@ -1,29 +1,30 @@
 ---
 title: "Connect your Fly private network"
 sidebarTitle: "Fly private network"
-description: "Let Sprites 2 Sprites reach apps and Managed Postgres on your Fly.io organization's private network, choose which Sprites get access, and limit what they can reach."
+description: "Connect Sprites to apps and Managed Postgres on your Fly.io private network. Control which Sprites can connect and what they can reach."
 ---
 
 <Note>
 This page applies only to Sprites 2.
 </Note>
 
-A Fly network connection lets your Sprites reach services on your Fly.io organization's private network (6PN) by name, the same way your Fly Machines do: `my-app.internal`, `my-app.flycast`, and Managed Postgres hosts under `flympg.net`. Nothing runs inside the Sprite to make this work. There's no WireGuard config and no Fly token on the Sprite.
+A Fly network connection lets your Sprites reach services on your Fly.io organization's private network (6PN) using hostnames such as `my-app.internal`, `my-app.flycast`, and Managed Postgres hosts under `flympg.net`. Sprites manages the WireGuard connection, so you don't need to configure WireGuard or store a Fly token inside a Sprite.
 
 How it works:
 
 - **Sprites hold no secrets.** Sprites keeps the Fly token and the WireGuard key on its own side. Neither reaches a Sprite or the machine it runs on.
 - **Connections go one way.** A Sprite can open connections into your Fly network. Nothing on your Fly network can open a connection to a Sprite.
 - **Only the Sprites you choose get access.** A Sprite that doesn't match the connection's access policy can't reach your network at all.
-- **Changes apply right away**, to running Sprites too.
+- **Access policy changes affect running Sprites.** When a Sprite loses access, its existing connections close within about a minute.
 
 ## Before you start
 
 You need:
 
-- **An organization that creates new Sprites on Sprites 2.** See [Get access](/sprites-2/overview#get-access). The connection reaches that same organization's private network: Sprites refuses a Fly token from any other organization.
+- **A Fly.io organization configured to create new Sprites on Sprites 2.** See [Get access](/sprites-2/overview#get-access). The Fly token must belong to this organization.
 - **An organization token for Sprites** from an admin of the organization.
 - **A Fly token for the same organization**, which Sprites uses to add a WireGuard peer to your network. The variables below create one.
+- **[flyctl](https://fly.io/docs/flyctl/install/) and [jq](https://jqlang.org/download/)**, to run the examples on this page.
 
 <Note>
 If you use Sprites 2 in a [separate organization](/sprites-2/overview#create-a-separate-sprites-2-organization), the connection reaches that organization's private network. Apps in your original organization aren't on it. To reach them, [turn on Sprites 2 in the original organization](/sprites-2/overview#turn-on-sprites-2-in-your-organization) instead. Only Sprites 2 Sprites can use the connection.
@@ -41,13 +42,13 @@ JSON="Content-Type: application/json"
 FLY_TOKEN=$(fly tokens create org --org my-org --expiry 24h)
 ```
 
-This token can manage everything in your organization, and it lasts 20 years unless you pass `--expiry`. A short expiry is fine here. Sprites uses the token only to create, replace or delete the connection, so your Sprites keep their access after it expires.
+The Fly token can manage resources across your organization and expires after 20 years by default. This example limits its lifetime to 24 hours. Sprites uses the token only to create, replace, or delete the connection, so existing Sprites keep their access after it expires.
 {/* 15 Dec (jphenow): from the code, not tested with an expired token. peer.ex reads only the WireGuard key when the device comes up; fly_network.ex calls Fly only on create, rotate and delete. */}
 
 <Note>
 Leave the `Sprites-Api-Version` header out of the two requests that end in `/fly`: creating the connection and replacing its token. With the header, they return `404`.
 </Note>
-{/* 15 Dec (jphenow), live: POST /oauth/connections/fly and PUT /oauth/connections/:id/fly answer 404 with Sprites-Api-Version or Sprites-Api-Beta, because SpritesWeb.RouterNext has no route for them; without a header they work. GET, PATCH and DELETE accept it. Drop this note and add the header back once RouterNext has both routes. */}
+{/* 15 Dec (jphenow), live: POST /oauth/connections/fly and PUT /oauth/connections/:id/fly answer 404 with Sprites-Api-Version or Sprites-Api-Beta, because SpritesWeb.RouterNext has no route for them; without a header they work. GET, PATCH and DELETE accept it. Drop this note and add the header back once superfly/sprites-api#2850 is in production. */}
 
 ## Connect
 
@@ -56,12 +57,21 @@ A connection has two parts:
 - **`access_policy`** decides **which Sprites** can use the connection.
 - **`destinations`** decides **what they can reach**. Leave it out to allow everything on your network.
 
-To give every Sprite in your organization access to your whole private network:
+This example gives access only to Sprites labeled `fly`:
 
 ```bash
 curl -sS -X POST "$API/oauth/connections/fly" -H "$AUTH" -H "$JSON" \
-  -d "$(jq -n --arg t "$FLY_TOKEN" '{token: $t, access_policy: {allow_all: true}}')"
+  -d "$(jq -n --arg t "$FLY_TOKEN" '{token: $t, access_policy: {sprite_labels: ["fly"]}}')"
 ```
+
+Then label the Sprites that should have access:
+
+```bash
+curl -sS -X PUT "$API/sprites/my-worker" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"add_labels": ["fly"]}'
+```
+
+Those Sprites can reach your whole private network until you [limit the destinations](#limit-what-sprites-can-reach).
 
 Your organization can have only one Fly network connection. If you post again, the new token, policy and destinations replace the old ones.
 
@@ -77,19 +87,7 @@ No Sprite has access until the policy grants it. Set one of these:
 
 If you set both `sprite_labels` and `name_prefix`, a Sprite has to match both.
 
-For example, to grant access only to Sprites labeled both `fly` and `prod`:
-
-```bash
-curl -sS -X POST "$API/oauth/connections/fly" -H "$AUTH" -H "$JSON" \
-  -d "$(jq -n --arg t "$FLY_TOKEN" '{token: $t, access_policy: {sprite_labels: ["fly", "prod"]}}')"
-```
-
-Then label the Sprites that should have access:
-
-```bash
-curl -sS -X PUT "$API/sprites/my-worker" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
-  -d '{"add_labels": ["fly", "prod"]}'
-```
+Use `allow_all` only if every Sprite in the organization should have access, including ones created later.
 
 If a Sprite's labels or name change and it no longer matches, its open connections to your network close within about a minute.
 
@@ -99,11 +97,11 @@ If a Sprite's labels or name change and it no longer matches, its open connectio
 
 ```bash
 curl -sS -X POST "$API/oauth/connections/fly" -H "$AUTH" -H "$JSON" \
-  -d "$(jq -n --arg t "$FLY_TOKEN" '{token: $t, access_policy: {allow_all: true},
+  -d "$(jq -n --arg t "$FLY_TOKEN" '{token: $t, access_policy: {sprite_labels: ["fly"]},
         destinations: [{host: "mydb.flycast", ports: [5432]}, {host: "*.internal", ports: [8080]}]}')"
 ```
 
-This allows Postgres on `mydb.flycast` and port 8080 on any `.internal` app, and nothing else.
+This allows connections to `mydb.flycast` on port 5432 and to any `.internal` hostname on port 8080. All other destinations on your private network are blocked.
 
 A `host` can be:
 
@@ -126,7 +124,7 @@ Region-specific names such as `iad.my-app.internal`, `.flycast` names and litera
 
 The connection gives a Sprite a network route, not credentials. Your databases and apps still ask for their own passwords and tokens. That includes Managed Postgres.
 
-After you create a connection, allow about 15 seconds before you use it. Until then, names can fail with `Could not resolve host` and connections can be reset. A Sprite that the access policy doesn't match gets the same errors, so check its labels and name if they continue.
+It can take around 15 seconds for a new connection to become usable. During setup, you might see `Could not resolve host` or connection resets. If these errors continue, check that the Sprite's name and labels match the access policy.
 {/* peer.ex @settling_seconds 30: about 8 s on staging. 15 Dec (jphenow), prod: a fresh connection's names resolved after 16 s; replacing a working connection interrupted it for a few seconds at most. */}
 
 ## Change or remove the connection
@@ -135,7 +133,7 @@ To change which Sprites have access without touching the token, update the acces
 
 ```bash
 curl -sS -X PATCH "$API/oauth/connections/<id>" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
-  -d '{"access_policy": {"sprite_labels": ["fly"]}}'
+  -d '{"access_policy": {"sprite_labels": ["fly", "prod"]}}'
 ```
 
 To replace the Fly token, and optionally the destinations, while keeping the same WireGuard peer, use `PUT`. If you leave out `destinations`, the current ones stay.
@@ -155,11 +153,10 @@ curl -sS -X DELETE "$API/oauth/connections/<id>" -H "$AUTH" -H "$API_VERSION"
 
 - **TCP only.** UDP doesn't go through.
 - **One connection per organization**, which reaches one network: your organization's default private network. Apps on [custom private networks](https://docs.fly.io/networking/custom-private-networks) aren't reachable, and you can't send different Sprites to different networks.
-- **Up to 256 open connections per Sprite**, shared with that Sprite's connections to other Sprites. A database pool or two fits comfortably.
+- **Up to 256 open connections per Sprite.** This limit includes connections to other Sprites.
 - **Idle connections close after 15 minutes** with no traffic in either direction. Clients that keep idle connections, such as database pools, need to reconnect.
-- **Throughput is roughly 50 to 70 MiB/s per organization.**
-{/* Chris McCord's measurement, Discourse 11322 post 4, Dec 7. Not a configured limit. 15 Dec (jphenow): 46 to 50 MiB/s from a shared-cpu-1x app. */}
-{/* 15 Dec (jphenow): ran this page against prod, reaching _api.internal:4280 by name and by fdaa: address: labels (all must match), name_prefix, exact and wildcard destinations, ports, PATCH, PUT, DELETE. An open connection closed 61 s after its Sprite lost the label, and within seconds of DELETE, which also removed the peer. Then, from a Sprite matched by name_prefix, reached a real app by .internal, iad.*.internal, .flycast and fdaa: address, and both Managed Postgres hosts (TLS reply on 5432, no login). 248 connections opened at once before resets, and an idle one closed after 900 s. Not run: allow_all, an expired token. */}
+  {/* Throughput isn't listed because it isn't a configured limit. Measured: 50 to 70 MiB/s per organization (Chris McCord, Discourse 11322 post 4, Dec 7), 46 to 50 MiB/s from a shared-cpu-1x app (jphenow, 15 Dec). */}
+  {/* 15 Dec (jphenow): ran this page against prod, reaching _api.internal:4280 by name and by fdaa: address: labels (all must match), name_prefix, exact and wildcard destinations, ports, PATCH, PUT, DELETE. An open connection closed 61 s after its Sprite lost the label, and within seconds of DELETE, which also removed the peer. Then, from a Sprite matched by name_prefix, reached a real app by .internal, iad.*.internal, .flycast and fdaa: address, and both Managed Postgres hosts (TLS reply on 5432, no login). 248 connections opened at once before resets, and an idle one closed after 900 s. Not run: allow_all, an expired token. */}
 - **Separate from egress policy.** Your Sprite's egress policy governs connections to the Internet. The Fly network connection is governed only by its access policy and destinations.
 
 ## Related documentation
