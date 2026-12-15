@@ -1,0 +1,242 @@
+---
+title: Move a Sprite from Sprites 1 to Sprites 2
+sidebarTitle: "Move from Sprites 1"
+description: "Copy a Sprite's files from Sprites 1 to a new Sprites 2 Sprite, then set up its software, services and settings again."
+---
+
+{/* Draft, 9 Dec. Tested from a Sprites 1 Sprite to a Sprites 2 Sprite with sprite CLI 0.0.1-rc48: pack, pull, upload through exec, services create. scp and ssh to the guest address tested from a Mac by Kristin, 9 Dec. */}
+
+There's no automatic way to move a Sprite from Sprites 1 to Sprites 2. You create a new Sprite and copy your files into it, then set up the rest again. Your Sprites 1 Sprite keeps running the whole time, so you can switch over when the new one is ready.
+
+## What moves and what doesn't
+
+| | How it gets to Sprites 2 |
+|---|---|
+| Files in your home directory and app directories | You copy them, as shown below |
+| Installed packages and language runtimes | You install them again. Sprites 2 uses a different base image. |
+| Services | You create them again |
+| Labels, URL settings and network policy | You set them again. See [Set the network policy again](#set-the-network-policy-again). |
+| Checkpoints | They don't move. Create new ones once the Sprite is set up. |
+| Tokens and connectors | In the same organization, they stay, except tokens limited to certain Sprites. Code that calls a connector needs a [new gateway URL](/sprites-2/connectors). In a separate Sprites 2 organization, they don't move. |
+
+Read [How Sprites 2 differs from Sprites 1](/sprites-2/overview#how-sprites-2-differs-from-sprites-1) before you start. If your code calls the Sprites API, it needs changes too.
+
+To have a coding agent, such as Claude Code, do the move for you, see [Move with an agent](#move-with-an-agent).
+
+## Choose an organization for the new Sprite
+
+You can create the new Sprite in the same organization as the old one, or in a separate Sprites 2 organization. See [Get access](/sprites-2/overview#get-access).
+
+- **The same organization.** An admin turns on Sprites 2 on the organization's **Settings** page. New Sprites are then created on Sprites 2, and the old Sprite keeps running on Sprites 1. You use one organization slug for both. Tokens you already have keep working, except tokens limited to certain Sprites.
+- **A separate Sprites 2 organization.** The new Sprite gets its own organization, slug and tokens, billed through your existing organization. Connectors don't come with it.
+
+{/* 10 Dec: in a test org with Sprites 1 and 2 Sprites, a new Sprites 2 Sprite listed the org's 2 connections and read Discourse through http://sprite.internal/v1/gateway (200). The api.sprites.dev/v1/gateway URL returned 404 from it. The Settings click itself is untested (behind sprites-2-ga until 15 Dec). */}
+
+## Before you begin
+
+You need:
+
+- Sprites 2 for your organization. See [Get access](/sprites-2/overview#get-access).
+- flyctl v0.5.34 or later (check with `fly version`), logged in with `fly auth login`. Use `fly sprites` for the old Sprite too: once your organization has Sprites 2, the `sprite` CLI can't reach any of its Sprites, including Sprites 1 Sprites.
+  {/* Jae, 14 Dec (#fly-sprites): the sprite CLI won't be updated for Sprites 2; an org converted to Sprites 2 needs flyctl even for its Sprites 1 Sprites (Kristin's sprite CLI 2026-12-02 got 401 on a Sprites 1 Sprite in a converted org). */}
+- SSH access to Sprites 2, as in [Get started with Sprites 2](/sprites-2/getting-started).
+
+The first time you use an SSH key with Sprites 2, you approve it in your browser. Run `ssh my-org@sprites.dev` once and follow the prompt before you use `scp` or run commands over SSH. Those fail with "Connection closed" until the key is approved.
+{/* 9 Dec: non-interactive SSH with an unapproved key fails fast (sprites-api lib/sprites/ssh/channel.ex pending_auth_fail_fast); its hint says sprites.test instead of sprites.dev. */}
+
+The examples move a Sprites 1 Sprite called `old` into a new Sprites 2 Sprite called `new`, both in the organization `my-org`. If you use a separate Sprites 2 organization, use its slug in the commands for the new Sprite.
+
+## Look at what the old Sprite runs
+
+Before you copy anything, note what you'll need to set up again. On the Sprites 1 Sprite, list its services and the packages you installed:
+
+```bash
+fly sprites info -o my-org -s old
+fly sprites exec -o my-org -s old -- sprite-env services list
+fly sprites exec -o my-org -s old -- apt-mark showmanual
+```
+
+`fly sprites info` shows the Sprite's URL setting and any labels. Keep the service list. You'll use it to create the same services in the new Sprite.
+
+## Create the new Sprite
+
+```bash
+fly sprites create -o my-org new
+```
+
+If the old Sprite has labels, add them when you create the new one. Repeat `--label` for each label:
+
+```bash
+fly sprites create -o my-org new --label web --label env:prod
+```
+
+{/* 14 Dec: fly sprites info (v0.5.34) on a Sprites 1 Sprite printed URL and Auth; it prints Labels only when there are some (flyctl manage.go). 10 Dec, with the sprite CLI: sprite info on Sprites 1 prints "Labels: ..." only when there are labels. A Sprites 2 Sprite created with --label web --label env:prod showed both. Size flags left out: Sprites 1 has no per-Sprite size to carry over, and Sprites 2 create keeps its resource defaults (ssh docs@sprites.dev). */}
+
+## Copy your files
+
+Pack the files into one archive on the old Sprite, download it, then unpack it in the new one.
+
+1. Pack your home directory on the Sprites 1 Sprite. Add any other directories your apps use.
+
+   ```bash
+   fly sprites exec -o my-org -s old -- tar czf /tmp/sprite-home.tgz -C /home/sprite .
+   ```
+
+   To leave out caches you can rebuild, add `--exclude` options, such as `--exclude=./.cache`.
+
+1. Download the archive and check it:
+
+   ```bash
+   fly sprites file pull -o my-org -s old /tmp/sprite-home.tgz ./sprite-home.tgz
+   gzip -t sprite-home.tgz && echo "archive OK"
+   ```
+
+   `fly sprites file pull` is the most reliable way to download the archive.
+   {/* 9 Dec: with CLI rc48, large sprite exec output on Sprites 1 was cut short with exit 0. 11 Dec (jphenow, CLI 2026-12-02): no silent truncation; at 30 MB, 11 of 15 runs exited 1 with "cannot resume output at byte 0" (sprite-env#1153). sprite file pull of 40 MB intact 3 of 3. 14 Dec: switched to fly sprites (see Before you begin); the exec streaming evidence is from the sprite CLI. 14 Dec, tested live with fly v0.5.34 from a Mac: exec tar on a Sprites 1 Sprite in a converted org, fly sprites file pull of the archive, then exec --stdin into a new Sprites 2 Sprite; 50 files and a 50 MB file arrived intact. */}
+
+1. Upload the archive to the new Sprite and unpack it into a separate directory:
+
+   ```bash
+   scp sprite-home.tgz new--default--my-org@sprites.dev:/tmp/sprite-home.tgz
+   ssh new--default--my-org@sprites.dev 'mkdir -p ~/from-sprites-1 && tar xzf /tmp/sprite-home.tgz -C ~/from-sprites-1'
+   ```
+   {/* 9 Dec: scp and ssh to the guest address tested from a Mac. 11 Dec (jphenow): scp and SFTP intact at 5 MB, 100 MB, 500 MB and 2 GB; piping into sprite exec worked up to 100 MB and failed every time at 200 MB with exec_stream_lost (sprites-api#2641). */}
+
+   To use SFTP instead of `scp`:
+
+   ```bash
+   sftp new--default--my-org@sprites.dev <<'SFTP'
+   put sprite-home.tgz /tmp/sprite-home.tgz
+   SFTP
+   ```
+
+   For archives under about 100 MB, you can pipe the archive into `fly sprites exec` instead:
+
+   ```bash
+   fly sprites exec -o my-org -s new --stdin -- sh -c 'mkdir -p ~/from-sprites-1 && tar xzf - -C ~/from-sprites-1' < sprite-home.tgz
+   ```
+
+1. Move what you need into place. Unpacking into `~/from-sprites-1` keeps your old dotfiles, such as `.bashrc` and `.profile`, from replacing the new Sprite's. Those files can point at paths that only exist on Sprites 1.
+
+   ```bash
+   ssh new--default--my-org@sprites.dev 'mv ~/from-sprites-1/myapp ~/myapp'
+   ```
+
+The archive keeps file permissions and symbolic links.
+
+## Install your software again
+
+Sprites 2 starts from a different base image. Install the packages from your `apt-mark showmanual` list that the new Sprite doesn't already have:
+
+```bash
+ssh new--default--my-org@sprites.dev 'sudo apt-get update && sudo apt-get install -y PACKAGE'
+```
+
+Language runtimes live in a different place. Sprites 1 keeps them under `/.sprite/languages`, and Sprites 2 manages them with mise. A command or script that uses a full path such as `/.sprite/languages/ruby/...` needs to change to the plain command name, such as `ruby` or `bundle`.
+
+If you'd rather start from your own setup, create the Sprite from a [custom image](/sprites-2/getting-started#use-your-own-container-image).
+
+## Create your services again
+
+Create each service from your list with `sprite-env services create`, run inside the new Sprite. This runs a web app as the `http` service on port 8080, which is the one the Sprite's URL serves:
+
+```bash
+ssh new--default--my-org@sprites.dev \
+  "sprite-env services create http --http-port 8080 --restart always -- python3 /home/sprite/myapp/server.py"
+```
+
+A new Sprite already has an `http` service with no command. Creating `http` replaces it. Use the same name, port and command as before, and update any `/.sprite/languages` paths. Check that it's running:
+
+```bash
+ssh new--default--my-org@sprites.dev 'sprite-env services list'
+```
+
+The Sprite's URL is private to your organization until you make it public. See [Get started with Sprites 2](/sprites-2/getting-started) to open it up.
+
+## Set the network policy again
+
+If the old Sprite limits its outbound traffic, set the same rules on the new one. This example allows the default list of common services plus `api.example.com`, and blocks everything else:
+
+```bash
+echo '{"rules":[{"include":"defaults"},{"domain":"api.example.com","action":"allow"}]}' |
+  fly sprites network-policy set -o my-org -s new --file -
+```
+
+Check the result with `fly sprites network-policy show -o my-org -s new`.
+
+Adding rules to a Sprite that has none restarts it. `fly sprites` asks before it does that; pass `--yes` to skip the question. Run `ssh docs@sprites.dev` for the rule format and the other lists you can include.
+{/* 14 Dec (jphenow): fly v0.5.34 against a Sprites 2 Sprite: create --label web --label env:prod (info showed both labels); network-policy set --file - --yes then show listed the defaults preset and the allow rule; checkpoint create --comment before-switch. Also: fly sprites exec passed 5 MB of random bytes through intact (same sha256), so the old exec streaming problem was the sprite CLI's. */}
+{/* 11 Dec: tested live in a beta org. Without the variable and outer double quotes, set fails (the control plane re-splits the line with OptionParser.split and strips the JSON's quotes). With them, get returned both rules; example.com was then blocked and github.com (in defaults) still returned 200. Restart behavior is from ssh docs, not observed. */}
+
+## Things that work differently
+
+- **Keeping a Sprite awake.** Sprites 2 doesn't have the Tasks API. Use `sprite-env keep-awake --for 30m` inside the Sprite, and `sprite-env keep-awake --release` when you're done.
+- **Reading files through the API.** `fs/read` and `fs/list` don't exist in Sprites 2. Use `scp`, SFTP or `fly sprites exec`.
+- **The `sprite` CLI.** It doesn't work with Sprites 2. Use `fly sprites` in flyctl v0.5.34 or later. `fly sprites file push` and `fly sprites file pull` copy files up to 16 MiB to and from a Sprites 2 Sprite. For larger files, use `scp` or SFTP to the Sprite's address.
+  {/* Jae, 14 Dec: the sprite CLI won't support Sprites 2. 14 Dec, tested live from a Mac: fly v0.5.34 pushed and pulled a small file intact (written as root:root); a 150 MB push got HTTP 413, matching the 16 MiB fs/write limit in ssh docs "Files". sprite CLI 2026-12-02: push "directory /tmp does not exist", pull "file does not exist". flyctl#6066. */}
+- **Connectors.** Inside a Sprites 2 Sprite, call the gateway at `http://sprite.internal/v1/gateway` instead of `https://api.sprites.dev/v1/gateway`. The rest of the path stays the same. For example, list the connectors the Sprite can use with `curl -sS http://sprite.internal/v1/gateway/list`.
+- **Tokens and the API.** New tokens start with `fm2_`, and tokens limited to certain Sprites can't control Sprites 2 Sprites. Send the Sprites 2 API version header with every request. See [Get access](/sprites-2/overview#get-access).
+
+## Switch over
+
+When the new Sprite works:
+
+1. Create a checkpoint of it so you have a starting point to go back to: `fly sprites checkpoint create -o my-org -s new --comment before-switch`.
+1. Point anything that used the old Sprite's URL at the new one.
+1. Delete the old Sprite when you no longer need it: `fly sprites destroy -o my-org old`. Its checkpoints are deleted with it.
+
+## Move with an agent
+
+A coding agent, such as Claude Code, can follow this guide for you. Run it on your own machine, with flyctl logged in and your SSH key approved for Sprites 2, as in [Before you begin](#before-you-begin). Paste this prompt and replace `OLD_NAME`, `NEW_NAME` and `MY_ORG`:
+
+```text
+Move my Sprites 1 Sprite to a new Sprites 2 Sprite. Follow the guide at
+https://docs.fly.io/sprites/sprites-2/move-from-sprites-1.md and these rules.
+
+Old Sprite (Sprites 1): OLD_NAME
+New Sprite (Sprites 2): NEW_NAME
+Organization: MY_ORG (for a separate Sprites 2 org, use its slug for the new Sprite)
+
+Rules:
+- Use `fly sprites` (flyctl v0.5.34 or later) for both Sprites. Don't use the
+  `sprite` CLI: it can't reach Sprites in an org that has Sprites 2.
+- Never change, stop or delete the old Sprite. It keeps running until I switch.
+  Temporary files in its /tmp are fine; delete them when you're done.
+- Ask me before anything that restarts the new Sprite, makes a URL public,
+  or deletes files.
+- Don't print secrets, tokens or the contents of .env files.
+
+Steps:
+1. Check `fly version` is v0.5.34 or later and `fly auth whoami` works.
+   Check SSH with `ssh MY_ORG@sprites.dev sprite list`. If it says
+   "Connection closed", stop and ask me to run `ssh MY_ORG@sprites.dev`
+   once to approve my key.
+2. Inventory the old Sprite: `fly sprites info`, the services
+   (`sprite-env services list`), packages (`apt-mark showmanual`), and
+   anything in my home directory that looks like an app. Show me a short
+   summary and a plan before you create anything.
+3. Create the new Sprite with the same labels. Copy files the way the
+   guide does: tar on the old Sprite, `fly sprites file pull`, check with
+   `gzip -t`, upload with scp, and unpack into ~/from-sprites-1. Leave out
+   caches I can rebuild. Then move the app directories into place, but not
+   old dotfiles.
+4. Install the packages the new Sprite is missing. Replace any
+   /.sprite/languages/... paths with plain command names (Sprites 2 uses mise).
+5. Create the same services with the same names, ports and commands.
+   Check they run with `sprite-env services list`. A new Sprite has a
+   built-in `http` service on port 8080 with no command; a service you
+   create on 8080 takes over the Sprite's URL.
+6. If my code calls connectors, change https://api.sprites.dev/v1/gateway
+   to http://sprite.internal/v1/gateway, and show me each change.
+7. If the old Sprite has a network policy or a public URL, tell me, and
+   set them on the new Sprite only after I say yes.
+8. Test the new Sprite: run the app's own checks, and curl its services
+   from inside the Sprite. A private Sprite URL needs a browser login, so
+   ask me to open it. Report what works and what doesn't.
+9. When I confirm it works, create a checkpoint:
+   `fly sprites checkpoint create -o MY_ORG -s NEW_NAME --comment before-switch`.
+   Don't delete the old Sprite. Tell me the command, and I'll run it myself.
+```
+
+The agent asks before it restarts the new Sprite, makes a URL public or deletes files, and it never changes the old Sprite. Check its plan before you let it go on.
+{/* 15 Dec: tested once end to end with Claude Code, from a laptop, on a fresh Sprites 1 Sprite seeded with an app, a dotfile, 30 small files, a 2 MB binary, an apt package and a service on 8080. All app files matched, the service ran, the URL showed the app, and the old Sprite was untouched. Fixes from that run: allow /tmp files on the old Sprite, mention the built-in http service, and have the person check a private URL in a browser (an org token gets 401). Jon's idea (14 Dec, #fly-sprites). */}

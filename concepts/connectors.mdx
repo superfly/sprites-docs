@@ -3,6 +3,10 @@ title: Connectors
 description: "Let Sprites call GitHub, OpenRouter or any HTTP API through the Sprites gateway without holding the token, using deny-by-default access policies."
 ---
 
+import Sprites1LegacyConnectors from '/snippets/sprites-1-legacy-connectors.mdx';
+
+<Sprites1LegacyConnectors />
+
 A Sprite that needs to talk to GitHub, OpenRouter, or another HTTP API runs into the same problem: where does the credential live? Pasting a token into the Sprite's environment works, but every Sprite that needs that token now holds a copy of a long-lived secret. Rotating it means touching every Sprite. Auditing access means reading process environments. Revoking it for one Sprite means revoking it for all of them.
 
 Connectors solve this by storing the credential once, in your organization, and routing API calls through the Sprites gateway. Sprites never see the token. You decide which Sprites can use a connector and which provider endpoints they can reach.
@@ -13,7 +17,7 @@ A connector has three pieces:
 
 1. **A credential** — an OAuth token, your own API key, or a managed provider that's part of your Sprites plan. Stored encrypted in your organization's database. The token itself is never returned by the API.
 2. **An access policy** — rules that decide which of your Sprites may use the connector, and which provider paths they may reach. **Deny-by-default**: a connector with no policy refuses every Sprite.
-3. **A gateway endpoint** — `https://api.sprites.dev/v1/gateway/<provider>/<connection_id>/<path>`. A Sprite calls this URL; Sprites authenticates the call using the requesting Sprite's identity, checks the policy, and forwards to the provider with the stored credential attached.
+3. **A gateway endpoint** — `http://sprite.internal/v1/gateway/<provider>/<connection_id>/<path>` on Sprites 2, or `https://api.sprites.dev/v1/gateway/<provider>/<connection_id>/<path>` on Sprites 1. A Sprite calls this URL; Sprites authenticates the call using the requesting Sprite's identity, checks the policy, and forwards to the provider with the stored credential attached.
 
 The Sprite never holds the provider token. It only knows the connector ID and the gateway URL.
 
@@ -28,6 +32,8 @@ Every connector uses one of three credential styles:
 - **OAuth** — you approve access through the provider's consent screen, and Sprites stores the resulting token. GitHub works this way, scoped personally or to an org depending on what you request.
 - **Bring your own key** — you paste an API key you already hold.
 - **Managed** — the credential comes with your Sprites plan rather than an account of your own. See [Managed providers](#managed-providers).
+
+To have Anthropic bill Claude API requests from your Sprites to your own Claude organization, without an API key, see [Claude Linked Billing](/concepts/claude-linked-billing).
 
 To let agents pay for things with a single-use card from Link, see [Link Agent Payments](/concepts/link-agent-payments).
 
@@ -65,23 +71,26 @@ The **Gateway Playground** at the bottom lets you fire a real request from any o
 
 ## Calling a connector from a Sprite
 
-Once the policy grants access, a Sprite calls the connector by hitting the gateway URL:
+Once the policy grants access, a Sprite calls the connector by hitting the gateway URL. The URL depends on which Sprites the Sprite runs on, and each works only from its own:
 
-```
-https://api.sprites.dev/v1/gateway/<provider>/<connection_id>/<path>
-```
+| Sprite | Gateway URL |
+| --- | --- |
+| Sprites 2 | `http://sprite.internal/v1/gateway/<provider>/<connection_id>/<path>` |
+| Sprites 1 | `https://api.sprites.dev/v1/gateway/<provider>/<connection_id>/<path>` |
 
-No `Authorization` header — the gateway identifies the calling Sprite from Fly.io's request signature. Whatever path you append after the connector ID gets forwarded to the provider with the stored credential attached.
+No `Authorization` header — the gateway knows which Sprite is calling. Whatever path you append after the connector ID gets forwarded to the provider with the stored credential attached.
 
-For example, if you set up a GitHub connector and granted access to Sprites with the `github` label:
+For example, if you set up a GitHub connector and granted access to Sprites with the `github` label, from a Sprites 2 Sprite:
 
 ```bash
-curl -X POST "https://api.sprites.dev/v1/gateway/github/conn_gh789abc012/repos/acme/website/issues" \
+curl -X POST "http://sprite.internal/v1/gateway/github/conn_gh789abc012/repos/acme/website/issues" \
   -H "Content-Type: application/json" \
   -d '{"title": "Flaky test in CI", "body": "Opened from a Sprite"}'
 ```
 
-The connector detail page shows the exact gateway URL for each connector — you don't need to construct it by hand.
+On Sprites 1, the same call goes to `https://api.sprites.dev/v1/gateway/github/conn_gh789abc012/repos/acme/website/issues`.
+
+The connector detail page shows the gateway URL. On Sprites 2, run `sprite-env connectors find <provider>` inside the Sprite to [find the URL for that Sprite](/sprites-2/connectors).
 
 ## Endpoint allow- and block-lists
 
@@ -122,7 +131,9 @@ The detail page adds a **Usage** strip at the top showing your spend over the la
 
 ## Using connectors with a coding agent
 
-Every Sprite ships with the **`sprite-api-gateway`** skill pre-installed for Claude Code, Cursor, Codex, and Gemini. When a coding agent running inside a Sprite needs to talk to an external API, the skill kicks in automatically, so you don't have to teach it any of the URLs above.
+On Sprites 2, see [Find and use connectors](/sprites-2/connectors).
+
+On Sprites 1, the `sprite-api-gateway` skill tells coding agents how to find and call connectors. It comes preinstalled in agent skills directories such as `~/.claude/skills/` and `~/.codex/skills/`.
 
 Ask in plain language:
 
@@ -135,7 +146,8 @@ Ask in plain language:
 The agent discovers what's available by calling the gateway list endpoint:
 
 ```bash
-curl -s https://api.sprites.dev/v1/gateway/list
+curl -s http://sprite.internal/v1/gateway/list   # Sprites 2
+curl -s https://api.sprites.dev/v1/gateway/list  # Sprites 1
 ```
 
 The response tells the agent which providers are connected (with their `gateway_base_url` and `usage_snippet`) and which are available but not yet set up (with a `setup_url` to share with you). The agent picks the right connector, builds the call against the gateway, and never sees a raw token.
@@ -143,12 +155,6 @@ The response tells the agent which providers are connected (with their `gateway_
 If the connector exists but is missing scopes the agent needs, the skill points you at a `request_scopes_url` to grant the additional scopes. If no connector exists for the provider, it points you at a `setup_url` to create one.
 
 The practical effect: once an organization admin has set up a GitHub connector and granted access to the right Sprites, anyone using a coding agent inside one of those Sprites can use the integration in natural language, with no API knowledge required.
-
-<Tip>
-**Where the skill lives**
-
-The skill is loaded from `~/.claude/skills/sprite-api-gateway/`, `~/.cursor/skills/sprite-api-gateway/`, `~/.codex/skills/sprite-api-gateway/`, and `~/.gemini/skills/sprite-api-gateway/` inside every Sprite. It's part of the Sprite base image, so there's nothing to install.
-</Tip>
 
 ## Common errors
 
@@ -160,6 +166,9 @@ Either the path matches a blocked endpoint, or an allowed-endpoints list is set 
 
 **`401 unauthorized` from the gateway**
 The request didn't arrive with valid Fly.io identity headers. Gateway calls must originate from inside a running Sprite, not from your laptop or CI.
+
+**`404 could not verify sprite identity`**
+On Sprites 1, the gateway couldn't find the Sprite or its app. On Sprites 2, [check the gateway URL](/sprites-2/troubleshooting#connector-calls-return-404).
 
 **OAuth callback returns `failed to exchange authorization code`**
 The authorization code was already used or has expired. Restart the connection from the dashboard.
