@@ -257,12 +257,13 @@ When you pipe SSH control plane output into `jq`, use `ssh -T`. Forcing a termin
 
 ## Get binary output from a command
 
-Exec sends a command's output as JSON text. Bytes that aren't valid UTF-8 are replaced with `�`, and the event has `"lossy": true`. To get the exact bytes over HTTP, set `output_encoding` to `base64`:
+Exec sends a command's output as JSON text. Bytes that aren't valid UTF-8 are replaced with `�`, and the event has `"lossy": true`. To get the exact bytes over HTTP, set `output_encoding` to `base64`. These examples use the `dev` Sprite, so create it again if you deleted it.
 
 ```bash
 curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$BETA" -H "$JSON" \
-  -d '{"argv":["cat","/tmp/app.tar"],"output_encoding":"base64","stream":false,"max_output_bytes":10485760}' \
-  | jq -r 'select(.type == "exec") | .stdout' | base64 -d > app.tar
+  -d '{"argv":["gzip","-c","/etc/os-release"],"output_encoding":"base64","stream":false}' \
+  | jq -r 'if .error then error(.error) else select(.type == "exec") | .stdout end' \
+  | base64 --decode > os-release.gz
 ```
 
 `stdout`, `stderr` and each event's `data` are then base64, and the event has `"encoding": "base64"`. If you read the stream as it arrives, decode each event's `data` on its own.
@@ -272,7 +273,7 @@ The final event keeps 1 MiB each of stdout and stderr unless you set `max_output
 Over SSH, `sprite exec` always sends text. Run the command at the Sprite's own address to get the exact bytes:
 
 ```bash
-ssh dev--default--my-org@sprites.dev 'cat /tmp/app.tar' > app.tar
+ssh dev--default--my-org@sprites.dev 'gzip -c /etc/os-release' > os-release.gz
 ```
 
 ## Next steps
