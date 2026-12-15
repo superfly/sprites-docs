@@ -258,10 +258,10 @@ When you pipe SSH control plane output into `jq`, use `ssh -T`. Forcing a termin
 
 ## Get binary output from a command
 
-Exec sends a command's output as JSON text. Bytes that aren't valid UTF-8 are replaced with `�`, and the event has `"lossy": true`. To get the exact bytes over HTTP, set `output_encoding` to `base64`. These examples use the `dev` Sprite, so create it again if you deleted it.
+Over SSH and the HTTP API, exec sends a command's output as JSON text. Bytes that aren't valid UTF-8 are replaced with `�`, and the event has `"lossy": true`. To get the exact bytes over HTTP, set `output_encoding` to `base64`. These examples use the `dev` Sprite, so create it again if you deleted it.
 
 ```bash
-curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"argv":["gzip","-c","/etc/os-release"],"output_encoding":"base64","stream":false}' \
   | jq -r 'if .error then error(.error) else select(.type == "exec") | .stdout end' \
   | base64 --decode > os-release.gz

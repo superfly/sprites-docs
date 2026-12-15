@@ -72,10 +72,10 @@ scp big-file.tgz dev--default--my-org@sprites.dev:/tmp/big-file.tgz
 `exec_stream_lost` means the output stream was lost, not that the command failed. The command may still be running, or may have finished.
 {/* jphenow, 11 Dec (sprites-docs#303 review): scp and SFTP intact at 5 MB to 2 GB; exec stdin failed at 200 MB every time (sprites-api#2641). */}
 
-## Binary output is garbled or cut off
+## Binary output is garbled
 
-Over SSH and the HTTP exec API, command output is sent as text. Output that isn't valid UTF-8, such as an archive, a PDF or some progress bars, can come back with those bytes replaced, or can end the response early without an exit status. `fly sprites exec` passes output through unchanged. To copy a binary file, use `fly sprites file pull`, `scp` or SFTP.
-{/* 14 Dec (jphenow): fly v0.5.34 exec cat of 5 MB of random bytes arrived with the same sha256. SSH and HTTP exec render output through SpriteJSON.event; a non-UTF-8 byte currently ends the stream after exec_status, and sprites-api#2735 replaces invalid sequences with U+FFFD and marks the event lossy: true. Once #2735 deploys, drop "or can end the response early" and mention lossy. */}
+Over SSH and the HTTP exec API, command output is sent as text. Bytes that aren't valid UTF-8, such as those in an archive or a PDF, are replaced with `�`, and the event has `"lossy": true`. `fly sprites exec` passes output through unchanged. To get exact bytes over HTTP, see [Get binary output from a command](/sprites-2/getting-started#get-binary-output-from-a-command). To copy a binary file, use `fly sprites file pull`, `scp` or SFTP.
+{/* 14 Dec (jphenow): fly v0.5.34 exec cat of 5 MB of random bytes arrived with the same sha256. 15 Dec: sprites-api#2735 is live; an HTTP exec that prints byte 0xFF returned U+FFFD with lossy: true and its exit status, and output_encoding base64 returned the exact byte. */}
 
 ## The `sprite` CLI fails
 
