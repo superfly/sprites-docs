@@ -15,7 +15,7 @@ Some integrations are still source-only or in preview. Their guides call that ou
 - **I use a coding agent already.** Find your client in [Agent plugins](/integrations/agent-plugins/), or go directly to [Cortex Code](/integrations/cortex-code/).
 - **I'm building an agent application.** Choose an adapter in [SDKs and frameworks](/integrations/agent-sdks/).
 - **I want to connect Claude or deploy QM with Sprites.** Start with [Platform integrations](/integrations/platform-integrations/).
-- **My client supports MCP but isn't listed here.** See [Remote MCP Server](/integrations/remote-mcp/) for the direct connection URL and authentication requirements.
+- **My client supports MCP but isn't listed here.** Connect it to the [Fly MCP](https://fly.io/mcp/) at `https://mcp.fly.io`, which has the Sprites tools.
 
 ## Agent clients and plugins
 
@@ -58,6 +58,6 @@ Use these adapters when your application owns the agent loop and needs to create
 
 ## MCP directories
 
-The Sprites remote MCP server is published as `dev.sprites/mcp` in the official MCP registry and has a Smithery listing.
+The [Fly MCP](https://fly.io/mcp/), which has the Sprites tools, is published as `io.fly/fly-mcp` in the official MCP registry.
 
-See [Registry and discovery](/integrations/remote-mcp/#registry-and-discovery) for listing links and the differences between their connection flows.
+The older `dev.sprites/mcp` registry entry and its Smithery listing point to the deprecated Sprites MCP server. See [Registry and discovery](/integrations/remote-mcp/#registry-and-discovery) if your client still uses them.
