@@ -30,7 +30,7 @@ A checkpoint holds the whole filesystem and the managed service definitions. Eve
 A fork also gets the source checkpoint's [automations](/sprites-2/automations), and the ones that were enabled are active in the fork.
 
 Service grants aren't copied, but they match Sprites by label, and a fork gets its source's labels. So a fork can reach, and be reached by, the same services as its source. See [Internal network](/sprites-2/internal-network).
-{/* TODO(verify): inferred from forks copying labels and grants matching by label (the source table said grants are "Not copied"). Not tested. */}
+{/* 15 Dec: tested, a fork got its source's labels and reached the source's granted service. The beta source table said grants are "Not copied": true of the grant records, but label grants still match. */}
 
 <Note>
 A checkpoint captures the filesystem, not memory. Running processes aren't frozen. Services start fresh after a restore or fork.

@@ -142,7 +142,7 @@ If the create fails, no Sprite is created, and the error is in the create respon
 
 If you'd rather run containers than replace the base image, Docker works inside a Sprite. Run `dockerd` as a service so it survives stops, restores and forks. Inside the Sprite:
 
-{/* TODO(verify): `sprite-env services create` is from Kate's Oct reference; other pages use `sprite-env service register`. Check the current syntax. */}
+{/* 15 Dec: both `sprite-env services create` and `sprite-env service register` work. */}
 ```bash
 sudo apt-get update && sudo apt-get install -y docker.io
 sprite-env services create dockerd --restart always -- sudo /usr/bin/dockerd
