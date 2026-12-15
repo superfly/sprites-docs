@@ -81,6 +81,15 @@ curl -sS "https://api.sprites.dev/v1/sprites" \
   -H "Sprites-Api-Version: 2026-12-01"
 ```
 
+## If you used the Sprites 2 beta
+
+Nothing changes for organizations that joined the beta. Your organization, its Sprites and its tokens keep working as they are, and the organization isn't merged into any other.
+
+- **API header.** Switch to `Sprites-Api-Version: 2026-12-01` when it suits you. The `Sprites-Api-Beta: 2026-12-01` header still works.
+- **OpenAPI description.** It's now at `https://api.sprites.dev/openapi.json?version=2026-12-01`. The beta address, with `?version=beta-2026-12-01`, still works.
+- **Feature guides.** The guides from the beta site are moving into these docs.
+{/* Jon, Discourse 11328 post 7 (9 Dec): "Beta orgs: stay as they are; no folding into the parent." Header: #301. OpenAPI: sprites-api open_api_controller.ex serves a graduated version under both its date and beta-<date>. TODO(Jon): does anything else change for beta orgs at GA, such as the running-Sprites limit or billing? Add a bullet for each answer. TODO: drop the guides bullet if #300 isn't merged by GA, or link it once it is. */}
+
 ## Limits
 
 | Limit | Value |
@@ -124,7 +133,9 @@ Usage is billed per second, with no minimum. CPU, memory and hot storage bill wh
 | Hot storage: data in the local cache while the Sprite is awake | $0.000683 per GiB-hour ($0.50 per GiB-month) |
 | Cold storage, for as long as you keep it | $0.000027 per GiB-hour ($0.02 per GiB-month) |
 | Storage writes and listings | $0.005 per 1,000 requests |
-| Storage egress | $0.09 per GiB |
+| Storage egress | Free |
+
+{/* Chris McCord, 14 Dec (#fly-sprites): storage egress is now $0.00, was $0.09 per GiB. */}
 
 {/* Gary, 30 Nov: rates match fly.io/pricing and are fine to change. His meter is "Reserved RAM", but Matt asked for "on request" wording, not "reservation". His table also has storage request and egress meters (writes/listings $0.005 per 1,000, egress $0.09/GiB). Gary and Jon, 30 Nov: call them "storage", never S3 (the backend is Tigris today and may change). Gary, 2 Dec: storage writes/listings and egress are billable to users. */}
 
@@ -155,4 +166,5 @@ These aren't part of Sprites 2 yet:
 
 - Run `ssh docs@sprites.dev` for the full Sprites 2 reference, written for people and agents. You don't need an account.
 - [Get started with Sprites 2](/sprites-2/getting-started) walks you through your first Sprite.
+- [Troubleshoot Sprites 2](/sprites-2/troubleshooting) covers common problems and error codes.
 - Report problems through the [Fly.io support portal](https://fly.io/dashboard/support).
