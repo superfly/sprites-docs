@@ -38,8 +38,11 @@ API=https://api.sprites.dev/v1
 AUTH="Authorization: Bearer $SPRITES_TOKEN"
 API_VERSION="Sprites-Api-Version: 2026-12-01"
 JSON="Content-Type: application/json"
-FLY_TOKEN=$(fly tokens create org --org my-org)
+FLY_TOKEN=$(fly tokens create org --org my-org --expiry 24h)
 ```
+
+This token can manage everything in your organization, and it lasts 20 years unless you pass `--expiry`. A short expiry is fine here. Sprites uses the token only to create, replace or delete the connection, so your Sprites keep their access after it expires.
+{/* 15 Dec (jphenow): from the code, not tested with an expired token. peer.ex reads only the WireGuard key when the device comes up; fly_network.ex calls Fly only on create, rotate and delete. */}
 
 <Note>
 Leave the `Sprites-Api-Version` header out of the two requests that end in `/fly`: creating the connection and replacing its token. With the header, they return `404`.
@@ -142,7 +145,7 @@ curl -sS -X PUT "$API/oauth/connections/<id>/fly" -H "$AUTH" -H "$JSON" \
   -d "$(jq -n --arg t "$FLY_TOKEN" '{token: $t}')"
 ```
 
-To disconnect, delete the connection. Sprites removes the WireGuard peer from your Fly organization, and access ends immediately.
+To disconnect, delete the connection. Sprites removes the WireGuard peer from your Fly organization, and access ends immediately. If the stored Fly token has expired, replace it first, so Sprites can remove the peer.
 
 ```bash
 curl -sS -X DELETE "$API/oauth/connections/<id>" -H "$AUTH" -H "$API_VERSION"
@@ -154,9 +157,9 @@ curl -sS -X DELETE "$API/oauth/connections/<id>" -H "$AUTH" -H "$API_VERSION"
 - **One connection per organization**, which reaches one network: your organization's default private network. Apps on [custom private networks](https://docs.fly.io/networking/custom-private-networks) aren't reachable, and you can't send different Sprites to different networks.
 - **Up to 256 open connections per Sprite**, shared with that Sprite's connections to other Sprites. A database pool or two fits comfortably.
 - **Idle connections close after 15 minutes** with no traffic in either direction. Clients that keep idle connections, such as database pools, need to reconnect.
-- **Throughput is roughly 55 to 70 MiB/s per organization.**
-{/* Chris McCord's measurement, Discourse 11322 post 4, Dec 7. Not a configured limit. */}
-{/* 15 Dec (jphenow): ran this page against prod, reaching _api.internal:4280 by name and by fdaa: address: labels (all must match), name_prefix, exact and wildcard destinations, ports, PATCH, PUT, DELETE. An open connection closed 61 s after its Sprite lost the label, and within seconds of DELETE, which also removed the peer. Not run: allow_all, .flycast, flympg.net, the 256 cap, the 15-minute idle close. */}
+- **Throughput is roughly 50 to 70 MiB/s per organization.**
+{/* Chris McCord's measurement, Discourse 11322 post 4, Dec 7. Not a configured limit. 15 Dec (jphenow): 46 to 50 MiB/s from a shared-cpu-1x app. */}
+{/* 15 Dec (jphenow): ran this page against prod, reaching _api.internal:4280 by name and by fdaa: address: labels (all must match), name_prefix, exact and wildcard destinations, ports, PATCH, PUT, DELETE. An open connection closed 61 s after its Sprite lost the label, and within seconds of DELETE, which also removed the peer. Then, from a Sprite matched by name_prefix, reached a real app by .internal, iad.*.internal, .flycast and fdaa: address, and both Managed Postgres hosts (TLS reply on 5432, no login). 248 connections opened at once before resets, and an idle one closed after 900 s. Not run: allow_all, an expired token. */}
 - **Separate from egress policy.** Your Sprite's egress policy governs connections to the Internet. The Fly network connection is governed only by its access policy and destinations.
 
 ## Related documentation
