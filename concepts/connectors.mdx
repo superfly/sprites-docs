@@ -3,6 +3,10 @@ title: Connectors
 description: "Let Sprites call GitHub, OpenRouter or any HTTP API through the Sprites gateway without holding the token, using deny-by-default access policies."
 ---
 
+import Sprites1LegacyConnectors from '/snippets/sprites-1-legacy-connectors.mdx';
+
+<Sprites1LegacyConnectors />
+
 A Sprite that needs to talk to GitHub, OpenRouter, or another HTTP API runs into the same problem: where does the credential live? Pasting a token into the Sprite's environment works, but every Sprite that needs that token now holds a copy of a long-lived secret. Rotating it means touching every Sprite. Auditing access means reading process environments. Revoking it for one Sprite means revoking it for all of them.
 
 Connectors solve this by storing the credential once, in your organization, and routing API calls through the Sprites gateway. Sprites never see the token. You decide which Sprites can use a connector and which provider endpoints they can reach.
@@ -28,6 +32,8 @@ Every connector uses one of three credential styles:
 - **OAuth** — you approve access through the provider's consent screen, and Sprites stores the resulting token. GitHub works this way, scoped personally or to an org depending on what you request.
 - **Bring your own key** — you paste an API key you already hold.
 - **Managed** — the credential comes with your Sprites plan rather than an account of your own. See [Managed providers](#managed-providers).
+
+To have Anthropic bill Claude API requests from your Sprites to your own Claude organization, without an API key, see [Claude Linked Billing](/concepts/claude-linked-billing).
 
 To let agents pay for things with a single-use card from Link, see [Link Agent Payments](/concepts/link-agent-payments).
 

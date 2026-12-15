@@ -33,39 +33,15 @@
         "tab": "Sprite docs",
         "groups": [
           {
-            "group": "Getting Started",
+            "group": "Sprites",
             "pages": [
               "index",
-              "quickstart",
-              "working-with-sprites",
-              "keeping-sprites-running",
-              "sprite-maintenance"
-            ]
-          },
-          {
-            "group": "Sprites 2 (beta)",
-            "pages": [
               "sprites-2/overview",
-              "sprites-2/getting-started"
-            ]
-          },
-          {
-            "group": "Concepts",
-            "pages": [
-              "concepts/checkpoints",
-              "concepts/connectors",
-              "concepts/link-agent-payments",
-              "concepts/lifecycle",
-              "concepts/networking",
-              "concepts/services"
-            ]
-          },
-          {
-            "group": "CLI Reference",
-            "pages": [
-              "cli/installation",
-              "cli/authentication",
-              "cli/commands"
+              "sprites-2/getting-started",
+              "sprites-2/move-from-sprites-1",
+              "sprites-2/automations",
+              "sprites-2/troubleshooting",
+              "concepts/claude-linked-billing"
             ]
           },
           {
@@ -81,17 +57,61 @@
               "integrations/cortex-code",
               "integrations/platform-integrations"
             ]
+          },
+          {
+            "group": "Sprites 1 (legacy)",
+            "pages": [
+              {
+                "group": "Getting started",
+                "pages": [
+                  "quickstart",
+                  "working-with-sprites",
+                  "keeping-sprites-running",
+                  "sprite-maintenance"
+                ]
+              },
+              {
+                "group": "Concepts",
+                "pages": [
+                  "concepts/checkpoints",
+                  "concepts/connectors",
+                  "concepts/link-agent-payments",
+                  "concepts/lifecycle",
+                  "concepts/networking",
+                  "concepts/services"
+                ]
+              },
+              {
+                "group": "CLI reference",
+                "pages": [
+                  "cli/installation",
+                  "cli/authentication",
+                  "cli/commands"
+                ]
+              }
+            ]
           }
         ]
       },
       {
-        "tab": "Sprites API",
+        "tab": "Sprites 2 API",
         "openapi": {
-          "source": "api/openapi.json",
+          "source": "api/2026-12-01/openapi.json",
+          "directory": "api/2026-12-01"
+        },
+        "asyncapi": {
+          "source": "api/2026-12-01/asyncapi.json",
+          "directory": "api/2026-12-01"
+        }
+      },
+      {
+        "tab": "Sprites 1 API",
+        "openapi": {
+          "source": "api/2026-01-09/openapi.json",
           "directory": "api"
         },
         "asyncapi": {
-          "source": "api/asyncapi.json",
+          "source": "api/2026-01-09/asyncapi.json",
           "directory": "api"
         }
       }
