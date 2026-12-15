@@ -1,13 +1,13 @@
 ---
 title: Amp Orbs
-description: "Self-host Amp Orbs on Sprites: a guided installer deploys a dispatcher on one Fly Machine, and each Orb gets its own Sprite that sleeps when its thread is archived."
+description: "Self-host Amp Orbs on Sprites. Each Orb gets its own Sprite that sleeps when idle and keeps your files until Amp wakes it again."
 ---
 
 <Warning>
 This integration needs a [Sprites 2](/sprites-2/overview) organization. See [Get access](/sprites-2/overview#get-access).
 </Warning>
 
-[Amp Orbs](https://ampcode.com/docs/orbs) are the machines where an Amp thread runs its tools and keeps its working files. Amp lets you [self-host Orbs](https://ampcode.com/docs/orbs/self-hosted) on your own infrastructure. With [`superfly/amp-orbs-on-sprites`](https://github.com/superfly/amp-orbs-on-sprites), each Orb is a Sprite in your Fly.io organization. Archive a thread and its Sprite sleeps with its files; continue the thread and the same Sprite wakes up.
+[Amp Orbs](https://ampcode.com/docs/orbs) are the machines where an Amp thread runs its tools and keeps its working files. With [`superfly/amp-orbs-on-sprites`](https://github.com/superfly/amp-orbs-on-sprites), you [self-host Orbs](https://ampcode.com/docs/orbs/self-hosted) in your Fly.io organization. Each Orb gets its own Sprite. When the Sprite is idle, it sleeps. When the thread needs its Orb again, Amp wakes the same Sprite with your files and installed tools intact.
 
 ## How it works
 
@@ -16,7 +16,7 @@ Setup deploys a small dispatcher to one always-on Fly Machine. The dispatcher ru
 | Amp thread | Sprite |
 |---|---|
 | Starts on the provider | A Sprite is created and Amp's bootstrap runs as a [service](/concepts/services) |
-| Archived | The service stops and the Sprite [pauses](/concepts/lifecycle) with its disk |
+| Amp pauses the Orb | The dispatcher stops the service and releases the keep-awake hold. The Sprite [sleeps](/concepts/lifecycle) once no other work keeps it busy |
 | Continued | The same Sprite wakes and Amp reconnects |
 | Deleted | The Sprite is deleted |
 
@@ -68,7 +68,7 @@ Keep the checkout, including its hidden `.state/` directory. Setup uses it to re
 - One always-on **512 MB Fly Machine** and a **1 GB volume** for the dispatcher.
 - One Sprite per Orb.
 
-All of it is billed to the organization you chose. Archiving a thread lets its Sprite sleep but doesn't stop the dispatcher.
+The organization you chose pays for these resources. The dispatcher keeps running even when all the Sprites are asleep.
 
 ## Maintain the installation
 
@@ -84,7 +84,7 @@ Setup warns on any run once the credential has fewer than 14 days left. Before `
 ## Limitations
 
 - Custom container images and Amp project snapshots aren't supported.
-- Desktop, portals and cold resume haven't been verified end to end. Commands, file persistence, warm sleep and resume, and deletion have been tested with real Orbs.
+- Desktop and cold resume haven't been verified end to end. Portals, commands, file persistence, warm sleep and resume, and deletion have been tested with real Orbs.
 - The agent has passwordless `sudo` on its own Sprite, so it can read its own Orb token and change anything on that Sprite.
 
 ## Troubleshooting

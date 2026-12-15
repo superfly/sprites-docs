@@ -1,22 +1,22 @@
 ---
 title: Vercel eve
-description: "Run eve agent sandboxes on Sprites with @flydotio/sprites-eve: one Sprite per session, forked from the agent's template, suspended when idle and deleted when the session ends."
+description: "Run eve agent sandboxes on Sprites with @flydotio/sprites-eve: one Sprite per session, suspended when idle and deleted when the session ends."
 ---
 
 <Warning>
-This integration needs a [Sprites 2](/sprites-2/overview) organization, because each session is forked from a template checkpoint. See [Get access](/sprites-2/overview#get-access).
+This integration needs a [Sprites 2](/sprites-2/overview) organization to fork sessions from a template checkpoint. See [Get access](/sprites-2/overview#get-access).
 </Warning>
 
 [eve](https://eve.dev) is Vercel's framework for building agents. Its sandbox is pluggable: the eve server calls a sandbox provider for every command and file operation the agent makes. [`@flydotio/sprites-eve`](https://github.com/superfly/sprites-eve) is a sandbox provider that gives each eve session its own Sprite.
 
 ## How it works
 
-eve builds an agent's template once, with its workspace files, skills and `prepare` step, and expects each session to start from it. On Sprites, the template is a checkpointed Sprite and each session forks it.
+If your agent has workspace files, skills or a `prepare` step, eve builds them into a template. Each session starts from a copy of that template. If the agent has none of these, each session starts with a blank Sprite.
 
 | eve | Sprite |
 |---|---|
-| `eve build` | Seeds a template Sprite and checkpoints it |
-| Session starts | Forks a new Sprite from the template |
+| `eve build` | Creates or reuses a template checkpoint if needed |
+| Session starts | Forks the template checkpoint or creates a blank Sprite |
 | Tool call | Runs over exec as user `sprite`, starting in `/workspace` |
 | Session goes idle | Suspends the Sprite; its disk stays |
 | Session resumes | Wakes the same Sprite |
@@ -28,10 +28,12 @@ The eve server makes every call; nothing inside the Sprite connects out to eve, 
 
 You need:
 
-- An eve agent on **eve 1.1.0 or later**, and **Node.js 24 or later**.
-- A **Sprites 2 organization** and a token for it, set as `SPRITES_TOKEN` wherever `eve build` and the agent run.
+- An agent using **eve 1.x** (at least **1.1.0**) and **Node.js 24 or later**.
+- A **Sprites 2 organization**. Set `SPRITES_TOKEN` in both the build environment and the running agent's environment. Both need access to the same organization's Sprites.
 
 ## Set up
+
+Run these commands from the directory that contains the agent's `package.json` and `agent/` folder. In a monorepo, this is usually the agent's package directory rather than the repository root.
 
 <Steps>
   <Step title="Install the provider">
@@ -60,7 +62,9 @@ You need:
     ```
   </Step>
   <Step title="Build and run">
-    Run `eve build` (or `eve dev`) with `SPRITES_TOKEN` set. Start a session and ask the agent to run `id -un`: it prints `sprite`.
+    For local development, run `eve dev`. If your team deploys from CI, run `eve build` in the deployment job with the agent's package directory as the working directory.
+
+    Once the agent is running, start a session and ask it to run `id -un`: it prints `sprite`.
   </Step>
 </Steps>
 
@@ -87,7 +91,7 @@ Session Sprites are named `<namespace>-<hash of session id>` and templates `<nam
 
 - Old template Sprites aren't deleted when the agent's template changes. Remove unused `<namespace>-tpl-*` Sprites yourself.
 - The network policy is applied just after the Sprite is created. If the process crashes between the two, the Sprite is left unrestricted.
-- Files are written one exec call per file, so seeding many files is slow.
+- The provider writes up to eight files at a time, with one exec call per file. For example, instead of copying `node_modules`, include `package.json` and `package-lock.json` in the workspace and run `npm ci` in `prepare`. The dependencies install once per template and carry over to each session.
 - Forks count toward the Sprites 2 [limits](/sprites-2/overview#limits), including checkpoint, restore and fork operations per minute.
 
 ## Related documentation
