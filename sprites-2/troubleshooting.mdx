@@ -130,6 +130,8 @@ curl -sS http://sprite.internal/v1/gateway/list
 ```
 {/* 10 Dec: tested in a test org; the api.sprites.dev URL returned 404 from a Sprites 2 Sprite. */}
 
+To get the right URL for a specific service, run `sprite-env connectors find` with its name, for example `sprite-env connectors find github`. See [Find and use connectors](/sprites-2/connectors).
+
 ## A private URL returns `401` or asks you to sign in
 
 A Sprite's URLs are private until you make them public. A private URL answers a browser signed in to your organization, or a request that sends `Authorization: Bearer TOKEN` with an organization token that allows `proxy` on the Sprite. Use a token for calls from scripts, Fly Machines or other services. To open the URL to anyone, run `fly sprites config update -s dev --url-auth public`. Run `ssh docs@sprites.dev` and see "Public and private URLs" for the details.
