@@ -88,6 +88,8 @@ Nothing changes for organizations that joined the beta. Your organization, its S
 - **API header.** Switch to `Sprites-Api-Version: 2026-12-01` when it suits you. The `Sprites-Api-Beta: 2026-12-01` header still works.
 - **OpenAPI description.** It's now at `https://api.sprites.dev/openapi.json?version=2026-12-01`. The beta address, with `?version=beta-2026-12-01`, still works.
 - **Feature guides.** The guides from the beta site are moving into these docs.
+- **Sprites 2 only.** A beta organization can't create Sprites 1 Sprites, so its **Settings** page doesn't have the **New sprites use** choice. For Sprites 1, use another organization.
+  {/* ui-ex Fly.Sprites.Sprites2InPlace.allowed?/2 hides the setting for Sprites2Beta.beta_org?/1 orgs ("those are Sprites 2 only"). Confirmed 15 Dec: the setting was missing in a beta org and present in an org that switched in place. */}
 {/* Jon, Discourse 11328 post 7 (9 Dec): "Beta orgs: stay as they are; no folding into the parent." Header: #301. OpenAPI: sprites-api open_api_controller.ex serves a graduated version under both its date and beta-<date>. TODO(Jon): does anything else change for beta orgs at GA, such as the running-Sprites limit or billing? Add a bullet for each answer. TODO: drop the guides bullet if #300 isn't merged by GA, or link it once it is. */}
 
 ## Limits
