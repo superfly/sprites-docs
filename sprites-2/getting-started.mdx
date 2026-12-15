@@ -263,8 +263,6 @@ Commands that change a Sprite, such as create, start, stop, exec, checkpoint and
 {"type":"error","error":{"code":"exec_timeout","message":"Command timed out after 30 seconds. Raise timeout_ms or --timeout-ms, up to 600000 (10 minutes).","request_id":"GN4c..."}}
 ```
 
-This one means the command ran past its timeout: 30 seconds, unless you set `timeout_ms`.
-
 Read to the last line and check for `"type":"error"`. When an error includes a `request_id`, include it when you report a problem.
 
 Errors that happen before the stream starts use normal HTTP status codes, such as `401` for a bad or expired token, `404` for an unknown Sprite and `429` when you're rate limited.
