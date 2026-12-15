@@ -7,7 +7,7 @@ import Sprites1Integration from '/snippets/sprites-1-integration.mdx';
 
 <Sprites1Integration />
 
-Agent plugins let an existing coding agent create and operate Sprites without replacing the agent itself. Unless a section says otherwise, the agent stays on your machine and sends remote work to Sprites through the [hosted MCP server](/integrations/remote-mcp/).
+Agent plugins let an existing coding agent create and operate Sprites without replacing the agent itself. Unless a section says otherwise, the agent stays on your machine and sends remote work to Sprites through the [Fly MCP](https://fly.io/mcp/).
 
 ## Before you begin
 
@@ -20,25 +20,24 @@ Run plugin installation commands on your local machine, not inside a Sprite. Kee
 
 ## Codex
 
-The [Sprites plugin for Codex](https://github.com/superfly/sprites-codex-plugin) adds the hosted MCP server and Sprites workflow guidance.
+The [Fly.io plugin for Codex](https://github.com/superfly/sprites-codex-plugin) connects Codex to the [Fly MCP](https://fly.io/mcp/), which has the Sprites tools, and adds Sprites workflow guidance.
 
-Install **Sprites** from the Codex plugin marketplace. On first use, follow the plugin's browser authentication flow, choose the intended Fly.io organization, and review the connector access policy.
-
-For local installation from a checkout of the repository:
+Add the plugin's marketplace, then install **Fly.io**:
 
 ```sh
-git clone https://github.com/superfly/sprites-codex-plugin.git
-cd sprites-codex-plugin
-codex plugin marketplace add .
+codex plugin marketplace add superfly/sprites-codex-plugin
+codex plugin add fly@flyio
 ```
 
-Restart Codex, open its plugin directory, choose the **Sprites** marketplace, and install **Sprites**. Then ask:
+Restart Codex. On first use, follow the plugin's browser authentication flow, choose the intended Fly.io organization, and select the Sprites permissions you need. Then ask:
 
 ```text
 List my Sprites.
 ```
 
 An empty list still confirms that authentication succeeded. Your local Codex workspace and a Sprite's filesystem remain separate.
+
+The original **Sprites** plugin, in the Codex plugin directory and as `sprites@flyio` in the same marketplace, connects to the deprecated Sprites MCP server. Use **Fly.io** for new installations.
 
 ## Cursor
 
@@ -56,7 +55,7 @@ If you only need the MCP tools, you can add the server directly to `~/.cursor/mc
 {
   "mcpServers": {
     "sprites": {
-      "url": "https://sprites.dev/mcp"
+      "url": "https://mcp.fly.io"
     }
   }
 }

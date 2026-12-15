@@ -38,7 +38,7 @@ If you already use Sprites 1, check these before you move work over:
 - **One root disk.** Each Sprite has one durable root disk. OS updates, installed software and your data all live on it. There's no separate data disk yet.
 {/* Chris, 30 Nov: no second disk natively; workaround is a separate data Sprite (rclone + service grant). Left out of the beta docs. */}
 - **One region.** Sprites 2 runs in North America only, in Virginia (`iad`). You can't choose a region yet.
-- **No migration tool.** There's no automatic way to move a Sprite from Sprites 1 to Sprites 2. Create a new Sprite and copy over what you need.
+- **No automatic migration tool.** To move from Sprites 1 to Sprites 2, create a new Sprite and copy over what you need. See [Move a Sprite from Sprites 1 to Sprites 2](/sprites-2/move-from-sprites-1) for instructions, including [a prompt you can give to a coding agent](/sprites-2/move-from-sprites-1#move-with-an-agent) to help with the move.
 
 ## Get access
 
@@ -108,6 +108,7 @@ Nothing changes for organizations that joined the beta. Your organization, its S
 | Fork depth | 8 ancestors |
 | Live forks from one checkpoint | 10,000 |
 | Concurrent exec sessions | 32 for each Sprite |
+| Exec command run time, over SSH and the HTTP API | 30 seconds by default, up to 10 minutes with `timeout_ms` |
 | Suspend (saving memory) | Sprites with 16 GB of memory or less |
 | Token lifetime | 365 days at most |
 | Connector request body | 32 MB |
