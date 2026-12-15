@@ -4,21 +4,21 @@ sidebarTitle: "Spend limits"
 description: "Cap what one Sprites 2 Sprite can cost in a month."
 ---
 
-<Warning>
-Spend limits work only on Sprites 2. A Sprites 1 Sprite can't have one.
-</Warning>
+<Note>
+This page applies only to Sprites 2. A Sprites 1 Sprite can't have a spend limit.
+</Note>
 
-A spend limit caps what one Sprite can cost in a month. When the Sprite's spend hits the limit, the Sprite stops. It stays stopped until an org admin raises or removes the limit, or the month ends.
+A spend limit caps what one Sprite can cost in a month. When the Sprite's spend hits the limit, the Sprite stops. It stays stopped until an organization admin raises or removes the limit, or the month ends.
 
 ## What counts
 
-The limit is in US dollars at [list price](/sprites-2/overview#pricing), before credits, for the current month in UTC. CPU, memory, hot storage and storage requests count. Storage egress doesn't. Cold storage doesn't either, so a stopped Sprite doesn't use up its limit.
+The limit is in US dollars at [list price](/sprites-2/overview#pricing), before credits, for the current month in UTC. CPU, memory, hot storage, storage requests and storage ingress count. Storage ingress is free today, so it adds nothing. Storage egress doesn't count. Cold storage doesn't either, so a stopped Sprite doesn't use up its limit.
 
 Sprites checks spend about every 5 minutes. A Sprite can go a few cents past its limit before it stops.
 
 ## Set a limit
 
-Only org admins and tokens with full access to the organization can set, change or remove a limit.
+Only organization admins and tokens with full access to the organization can set, change or remove a limit.
 
 ### With the API
 
@@ -28,14 +28,14 @@ The examples use a Sprite named `dev` and these variables:
 export SPRITES_TOKEN=...   # your organization token
 API=https://api.sprites.dev/v1
 AUTH="Authorization: Bearer $SPRITES_TOKEN"
-BETA="Sprites-Api-Beta: 2026-12-01"
+API_VERSION="Sprites-Api-Version: 2026-12-01"
 JSON="Content-Type: application/json"
 ```
 
 Send `spend_limit` in a `PUT` to the Sprite. `amount_cents` is the limit in cents, from 1 to 100,000,000. This sets a $50 limit:
 
 ```bash
-curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"spend_limit":{"amount_cents":5000}}'
 ```
 
@@ -104,8 +104,8 @@ Requests to the Sprite's URLs get a `503` "Sprite is unavailable". Visitors see 
 
 The Sprite can start again after any of these:
 
-- An org admin raises the limit above this month's spend. Raising it to this month's spend or less keeps the Sprite stopped.
-- An org admin removes the limit.
+- An organization admin raises the limit above this month's spend. Raising it to this month's spend or less keeps the Sprite stopped.
+- An organization admin removes the limit.
 - A new month starts in UTC.
 
 None of them starts the Sprite. It starts on the next start, exec or request to one of its URLs.
