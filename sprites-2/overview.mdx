@@ -50,7 +50,7 @@ In the Fly.io dashboard, open your organization's **Settings** page and click **
 
 New Sprites in the organization are then created on Sprites 2. Your existing Sprites keep running where they are. You can switch new Sprites back to Sprites 1 at any time on the same page. A fork of a Sprites 2 Sprite is always a Sprites 2 Sprite, whichever version new Sprites use.
 
-One thing is permanent: new Sprites tokens for the organization use a new format that starts with `fm2_`. Tokens you already have keep working, except tokens limited to certain Sprites, which can't control Sprites 2 Sprites. Create a new token to replace those. To use a new token with a CLI, use the `sprite` CLI 2026-12-02 or later (check with `sprite --version`) or `fly sprites` in flyctl v0.5.20 or later. Older versions of the `sprite` CLI reject `fm2_` tokens.
+One thing is permanent: new Sprites tokens for the organization use a new format that starts with `fm2_`. Tokens you already have keep working, except tokens limited to certain Sprites, which can't control Sprites 2 Sprites. Create a new token to replace those. From the command line, use `fly sprites` in flyctl v0.5.34 or later. The `sprite` CLI doesn't work with Sprites 2 organizations.
 {/* sprite-env#1033 (fm2_ in `sprite auth setup --token` and `proxy --ssh`) first shipped in client-2026-12-02, the release channel's latest on 11 Dec. */}
 
 ### Create a separate Sprites 2 organization
@@ -85,7 +85,8 @@ curl -sS "https://api.sprites.dev/v1/sprites" \
 
 | Limit | Value |
 |-------|-------|
-| Default size | 8 CPUs, 4 GB RAM, 100 GB disk |
+| Default size | 8 CPUs, 8 GB RAM, 100 GB disk |
+{/* sprites-api#2674 (v0.5.2, 14 Dec): default RAM 4096 to 8192 MB (@default_compute_ram_mb); ssh docs "max_ram_gb ... Default 8". */}
 | Maximum size | 16 vCPUs, 32 GB RAM |
 | Durable root disk | Up to 1 TB |
 | Ephemeral disk | Up to 100 GB |
