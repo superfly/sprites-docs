@@ -4,9 +4,9 @@ sidebarTitle: "Getting started"
 description: "Create your first Sprites 2 Sprite, run commands in it, open a shell and put a web app online, using SSH or the HTTP API."
 ---
 
-<Warning>
-Sprites 2 is in public beta. This page applies only to Sprites 2. For Sprites 1, see the [Quickstart](/quickstart).
-</Warning>
+<Note>
+This page applies only to Sprites 2. For Sprites 1, see the [Quickstart](/quickstart).
+</Note>
 
 This guide walks you through creating a Sprite, running a command in it, opening a shell, serving a web page and cleaning up. Every step shows both ways to control Sprites 2: SSH and the HTTP API.
 
@@ -14,7 +14,7 @@ This guide walks you through creating a Sprite, running a command in it, opening
 
 You need:
 
-- A Sprites 2 organization, created with **Try the beta**. See [Get access](/sprites-2/overview#get-access).
+- An organization that creates new Sprites on Sprites 2. Organizations new to Sprites start on Sprites 2. For an organization that already uses Sprites, turn on Sprites 2 in its settings or create a separate Sprites 2 organization. See [Get access](/sprites-2/overview#get-access).
 - An SSH client, for the SSH examples.
 - A token for your Sprites 2 organization, for the HTTP API examples. Create one in the Fly.io dashboard at `fly.io/dashboard/ORG/sprites`.
 
@@ -36,7 +36,7 @@ There are two SSH addresses:
 | Address | Connects to |
 |---------|-------------|
 | `my-org@sprites.dev` | The control plane, for commands that manage Sprites |
-| `NAME--CLUSTER--my-org@sprites.dev` | The inside of one Sprite, for a shell, SCP, SFTP or Git |
+| `NAME--default--my-org@sprites.dev` | The inside of one Sprite, for a shell, SCP, SFTP or Git |
 
 **HTTP API.** For apps and scripts, use the JSON API. Set these variables once, and the examples on this page use them:
 
@@ -44,14 +44,14 @@ There are two SSH addresses:
 export SPRITES_TOKEN=...   # your organization token
 API=https://api.sprites.dev/v1
 AUTH="Authorization: Bearer $SPRITES_TOKEN"
-BETA="Sprites-Api-Beta: 2026-12-01"
+API_VERSION="Sprites-Api-Version: 2026-12-01"
 JSON="Content-Type: application/json"
 ```
 
-The full API is described in OpenAPI at `https://api.sprites.dev/openapi.json?version=beta-2026-12-01`.
+The full API is described in OpenAPI at `https://api.sprites.dev/openapi.json?version=2026-12-01`.
 
 <Warning>
-Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` describes the Sprites 1 API.
+Without `?version=2026-12-01`, `https://api.sprites.dev/openapi.json` describes the Sprites 1 API.
 </Warning>
 
 ## Create and use a Sprite
@@ -64,7 +64,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     ```
 
     ```bash HTTP API
-    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
       -d '{"name":"dev"}'
     ```
     </CodeGroup>
@@ -79,14 +79,14 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     ```
 
     ```bash HTTP API
-    curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$BETA" -H "$JSON" \
+    curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
       -d '{"argv":["/bin/sh","-lc","uname -a && pwd"]}'
     ```
     </CodeGroup>
   </Step>
 
   <Step title="Open a shell">
-    Connect straight to the Sprite. `default` is the name of the cluster the Sprite was created in.
+    Connect straight to the Sprite. The middle part of the address is always `default` for now.
 
     ```bash
     ssh dev--default--my-org@sprites.dev
@@ -117,7 +117,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     This opens both URLs.
     {/* Kristin tested 4 Dec: both URLs served the page; after --public both opened in a private window. */}
 
-    Every other service you register gets its own URL in the form `https://SERVICE--SPRITE--CLUSTER--ORG.sprites.app/`, and you make each one public separately.
+    Every other service you register gets its own URL in the form `https://SERVICE--SPRITE--default--ORG.sprites.app/`, and you make each one public separately.
   </Step>
 
   <Step title="Check its status">
@@ -127,7 +127,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     ```
 
     ```bash HTTP API
-    curl -sS "$API/sprites/dev" -H "$AUTH" -H "$BETA"
+    curl -sS "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION"
     ```
     </CodeGroup>
 
@@ -136,6 +136,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     | State | SSH | HTTP API |
     |-------|-----|----------|
     | Running | `running` | `running` |
+    | Suspended, carries on where it was | `suspended` | `suspended` |
     | Stopped, quick to wake | `warm_stopped` | `warm` |
     | Stopped, disk only | `stopped` | `cold` |
   </Step>
@@ -147,7 +148,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     ```
 
     ```bash HTTP API
-    curl -sS -X DELETE "$API/sprites/dev" -H "$AUTH" -H "$BETA"
+    curl -sS -X DELETE "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION"
     ```
     </CodeGroup>
 
@@ -156,6 +157,88 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     </Warning>
   </Step>
 </Steps>
+
+## Use your own container image
+
+By default, a Sprite starts from the Sprites base image. You can create one from any public or private container image instead, including images that run systemd, such as NixOS.
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite create agent ghcr.io/acme/agent-env:1.4
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"name":"agent","config":{"image_url":"ghcr.io/acme/agent-env:1.4"}}'
+```
+</CodeGroup>
+
+The image needs an explicit tag, such as `:1.4`, or a digest, such as `@sha256:...`. A missing tag or `latest` is refused. The image also needs a `linux/amd64` variant.
+
+The first time an image is used, pulling it can take minutes. Commands run as the image's default user: `sprite` in the base image, root in most others.
+
+The image is fixed when you create the Sprite. To move to a new version of the image, create a new Sprite.
+
+### Private images
+
+For an image in a private registry, pass the registry credentials as `image_auth`: the base64 of `USER:TOKEN` or `USER:PASSWORD`. That's the same `auth` value Docker keeps in `~/.docker/config.json`.
+
+```bash
+IMAGE_AUTH=$(printf '%s:%s' "$REGISTRY_USER" "$REGISTRY_TOKEN" | base64 | tr -d '\n')
+```
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite create agent ghcr.io/acme/agent-env:1.4 --image-auth "$IMAGE_AUTH"
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"name":"agent","config":{"image_url":"ghcr.io/acme/agent-env:1.4","image_auth":"'"$IMAGE_AUTH"'"}}'
+```
+</CodeGroup>
+
+The credentials are used only to pull the image when the Sprite is created, and are never stored. The pulled image stays private to your organization.
+
+### Images that run systemd
+
+To run the image's systemd as the Sprite's init, so that `systemctl` and `journalctl` work, set `init`:
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite create box ghcr.io/acme/systemd-box:1.0 --init systemd
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"name":"box","config":{"image_url":"ghcr.io/acme/systemd-box:1.0","init":"systemd"}}'
+```
+</CodeGroup>
+
+| `init` | What runs |
+|--------|-----------|
+| `auto` (default) | systemd, when the image's command is systemd, such as `/sbin/init`. Otherwise the image's command, as a process. |
+| `systemd` | Always systemd. The start fails with `system_init_failed` if the image doesn't have it. |
+| `none` | Always the image's command, as a process. |
+
+You can change `init` later, with `ssh my-org@sprites.dev sprite update box --init none` or a `PUT` to `$API/sprites/box` with `{"config":{"init":"none"}}`. The change takes effect at the Sprite's next cold start.
+
+### When an image fails
+
+If the image can't be used, the create, or a later start, fails with one of these error codes, and the message says why:
+
+| Code | Meaning |
+|------|---------|
+| `invalid_image_ref` | The image reference isn't valid, has no tag, or uses `latest`. Use an explicit tag or a digest. |
+| `invalid_registry_auth` | `image_auth` is malformed, or the credentials are for a different registry than the image. |
+| `image_auth_failed` | The registry refused access. Check `image_auth`, and create the Sprite again with fresh credentials if they expired. |
+| `image_not_found` | No such image or tag. |
+| `image_unsupported` | The image can't run as a Sprite, for example because it has no `linux/amd64` variant. |
+| `image_pull_size_exceeded` | The image is too large. The message gives its size and the limit. |
+| `image_build_timeout` | Preparing the image took too long. |
+| `image_publish_failed` | The image couldn't be pulled or unpacked. |
+| `max_disk_gb_smaller_than_image` | `max_disk_gb` is smaller than the image. Raise it. |
+| `system_init_failed` | systemd didn't start. The message ends with systemd's last console lines. |
 
 ## Check responses for errors
 
@@ -175,6 +258,5 @@ When you pipe SSH control plane output into `jq`, use `ssh -T`. Forcing a termin
 
 ## Next steps
 
-- Read the [Sprites 2 overview](/sprites-2/overview) for limits and what's not in the beta yet.
-- Try the [Sprites 2 feature guides](https://sprites2-docs.fly.dev/) for forking, private networking, egress policies, scoped tokens and more.
+- Read the [Sprites 2 overview](/sprites-2/overview) for limits and what's not available yet.
 - Run `ssh docs@sprites.dev` for the complete Sprites 2 reference. You don't need an account.
