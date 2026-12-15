@@ -38,18 +38,23 @@ Until it grants access to at least one Sprite, the connector can't be used, the 
 
 ## Call Claude from a Sprite
 
-Point Anthropic's SDK, or anything else that speaks the Claude API, at the connector's gateway URL. You'll find the exact URL on the connector's detail page. It looks like this:
+Point Anthropic's SDK, or anything else that speaks the Claude API, at the connector's gateway URL. The URL depends on which Sprites your Sprite runs on, and each works only from its own:
 
-```
-https://api.sprites.dev/v1/gateway/claude/<connection_id>
-```
+| Sprite | Gateway URL |
+| --- | --- |
+| Sprites 2 | `http://sprite.internal/v1/gateway/claude/<connection_id>` |
+| Sprites 1 | `https://api.sprites.dev/v1/gateway/claude/<connection_id>` |
 
-Set two environment variables in the Sprite:
+The connector's detail page shows the URL for the Sprites your organization creates. Inside a Sprite, `sprite-env connectors find claude` prints the exact URL for that Sprite.
+
+Set two environment variables in the Sprite. On Sprites 2:
 
 ```bash
-export ANTHROPIC_BASE_URL="https://api.sprites.dev/v1/gateway/claude/<connection_id>"
+export ANTHROPIC_BASE_URL="http://sprite.internal/v1/gateway/claude/<connection_id>"
 export ANTHROPIC_API_KEY="sprites"
 ```
+
+On Sprites 1, use `https://api.sprites.dev/v1/gateway/claude/<connection_id>` for `ANTHROPIC_BASE_URL`.
 
 `ANTHROPIC_API_KEY` is a placeholder. Anthropic's SDKs refuse to send a request without a key, so give them any value; the gateway drops it and attaches the connection's own credential.
 
