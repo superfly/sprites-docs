@@ -267,14 +267,22 @@ curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$API_VERSION" -H "$JSON"
   | base64 --decode > os-release.gz
 ```
 
+Before you use the file, check that the final event has `"exit_status": 0` and `"truncated": false`.
+
 `stdout`, `stderr` and each event's `data` are then base64, and the event has `"encoding": "base64"`. If you read the stream as it arrives, decode each event's `data` on its own.
 
-The final event keeps 1 MiB each of stdout and stderr unless you set `max_output_bytes`, up to 10485760 (10 MiB). If it had to cut either one, it has `"truncated": true`. The `stdout` and `stderr` events, which `"stream":false` leaves out, carry all the output. To copy larger files, use `scp`.
+The final event keeps 1 MiB each of stdout and stderr unless you set `max_output_bytes`, up to 10485760 (10 MiB). If it had to cut either one, it has `"truncated": true`. The `stdout` and `stderr` events carry all the output. With `"stream":false` you don't get those events, so anything past the limit is lost. To copy larger files, use `scp`.
 
 Over SSH, `sprite exec` always sends text. Run the command at the Sprite's own address to get the exact bytes:
 
 ```bash
 ssh dev--default--my-org@sprites.dev 'gzip -c /etc/os-release' > os-release.gz
+```
+
+`fly sprites exec` also sends the exact bytes:
+
+```bash
+fly sprites exec -s dev -- gzip -c /etc/os-release > os-release.gz
 ```
 
 ## Next steps
