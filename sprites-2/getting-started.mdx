@@ -192,6 +192,15 @@ The image needs an explicit tag, such as `:1.4`, or a digest, such as `@sha256:.
 
 The first time an image is used, pulling it can take minutes. Commands run as the image's default user: `sprite` in the base image, root in most others.
 
+To run a command as another user, pass `user` with the exec: a user name, a uid, or `user:group`, as in an image's `USER`. For example, as root:
+
+```bash
+curl -sS -X POST "$API/sprites/agent/exec" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"argv":["id","-un"],"user":"root"}'
+```
+
+A user that doesn't exist in the image fails the command with `unknown OCI user`.
+
 The image is fixed when you create the Sprite. To move to a new version of the image, create a new Sprite.
 
 ### Private images
