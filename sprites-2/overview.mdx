@@ -27,7 +27,7 @@ Sprites 2 is a new version of Sprites, rebuilt on new infrastructure. A Sprite i
 
 If you already use Sprites 1, check these before you move work over:
 
-- **The API is different.** Sprites 2 has its own OpenAPI description at `https://api.sprites.dev/openapi.json?version=2026-12-01`. Some Sprites 1 endpoints don't exist in Sprites 2, including `fs/read`, `fs/list` and `services/signal`. Without a version header, which is how the SDKs call them, they return a `409` error that names the endpoint. With the `2026-12-01` header, `fs/read` and `fs/list` return `404`, and `services/signal` still returns `409`.
+- **The API is different.** Sprites 2 has its own OpenAPI description at `https://api.sprites.dev/openapi.json?version=2026-12-01`. Some Sprites 1 endpoints don't exist in Sprites 2, including `fs/read`, `fs/list` and `services/signal`. The SDKs call them without a version header and get a `409` error that names the endpoint. With the `2026-12-01` header, `fs/read` and `fs/list` return `404`, and `services/signal` still returns `409`.
 - **No `/proxy` endpoint.** Use per-service URLs, or forward a local port for things like login flows that expect `localhost`: run `fly sprites proxy 5432` (flyctl v0.5.34 or later) or use `ssh -L`.
 {/* 15 Dec (jphenow): fly v0.5.34 `sprites proxy 18391:8391` served an HTTP 200 from a Sprites 2 Sprite. Each connection runs a bash relay over exec (flyctl#6087), so the image needs bash. */}
 - **The same SDKs work with both versions.** Some of their methods fail on Sprites 2, and older releases need an upgrade. See [Use the SDKs with Sprites 2](/sprites-2/sdks).
