@@ -61,10 +61,12 @@ Agents use Link CLI (`@stripe/link-cli`) in the Sprite, pointed at the Sprites g
 ```bash
 npm install -g @stripe/link-cli
 
-export LINK_API_BASE_URL="https://api.sprites.dev/v1/gateway/link/<connection_id>"
+export LINK_API_BASE_URL="http://sprite.internal/v1/gateway/link/<connection_id>"
 export LINK_ACCESS_TOKEN=sprites-gateway
 export LINK_NO_REFRESH=1
 ```
+
+That's the Sprites 2 gateway URL. On Sprites 1, use `https://api.sprites.dev/v1/gateway/link/<connection_id>`. Inside a Sprite, `sprite-env connectors find link` prints the URL for that Sprite.
 
 Don't set `LINK_REFRESH_TOKEN`.
 
@@ -105,7 +107,7 @@ The agent then uses the card at the merchant's checkout.
 The same API is available over plain HTTP through the gateway:
 
 ```bash
-curl "https://api.sprites.dev/v1/gateway/link/<connection_id>/spend_requests"
+curl "$LINK_API_BASE_URL/spend_requests"
 ```
 
 ## Related
