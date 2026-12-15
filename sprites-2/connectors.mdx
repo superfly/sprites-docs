@@ -1,0 +1,72 @@
+---
+title: Find and use connectors on Sprites 2
+sidebarTitle: "Connectors"
+description: "Check which services a Sprite can reach, give a coding agent access and call an API without putting a key in the Sprite."
+---
+
+A connector lets a Sprite call an API with a credential your organization stores. For example, you can ask a coding agent to summarize a GitHub issue without giving it a GitHub token. The connector's access policy controls which Sprites can use it and which requests they can make.
+
+## Find a connector
+
+Run this inside the Sprite where the agent works:
+
+```bash
+sprite-env connectors find github
+```
+
+Check `match` first. The `connector` field describes the best match, and `next_step` tells you what to do with it.
+
+| `match` | What to do |
+| --- | --- |
+| `connected` | The Sprite can use the connector. For an HTTP API, call `connector.gateway_base_url` as shown below. For a Fly private-network connector, follow `next_step` to connect directly to the private hostname. |
+| `restricted` | The connector exists, but its policy denies this Sprite access. Give an organization admin `connector.access_reason` and `connector.manage_url` so they can review the policy. |
+| `available` | Your organization can set up the provider. Share the setup link or dashboard instructions in `next_step` with an admin. |
+| `none` | Try the service's hostname or URL. If `next_step` suggests a Custom API connector, give the admin the API's base URL and the name of its authentication header. |
+
+You can also search by keyword, hostname or URL, such as `sprite-env connectors find api.github.com`. If several accounts match, check `candidates` or run `sprite-env connectors list` to see them all.
+
+## Call the GitHub API
+
+If `find github` returns `connected`, check that it found the account you want. This example uses `jq` to read the gateway URL and lists open issues and pull requests for `superfly/sprites-docs`. Substitute a repository the connector can read.
+
+```bash
+gateway=$(sprite-env connectors find github | jq -er 'select(.match == "connected") | .connector.gateway_base_url') &&
+  curl -sS "$gateway/repos/superfly/sprites-docs/issues?state=open"
+```
+
+Don't add an `Authorization` header. The gateway identifies the calling Sprite and adds the credential. For other providers, check `connector.usage_snippet` for the request path.
+
+If the gateway denies an endpoint, ask the admin to check the connector's allowed and blocked paths. If the provider needs additional OAuth scopes, share `connector.request_scopes_url` with the admin.
+
+## Give a coding agent access
+
+Suppose you ask your agent to summarize an issue and it sends you a setup link. Open the link in the Fly.io dashboard, connect the account and check **Sprite access** before saving. The link can fill in the requesting Sprite's name as a **prefix**. For example, `dev` also matches `dev-2`. Opening the link alone doesn't grant access.
+
+For a new API-key connector, saving the form can also save the access policy. After an OAuth flow, check the policy on the connector's detail page and click **Save** there. Ask the agent to run `find` again. You don't need to restart the Sprite or paste a credential into it.
+
+Sprites 2 includes instructions for agents in `/.fly/AGENTS.md` and the `sprite` skill in the default image. They tell agents to check for connectors before asking for a key, when a task names an external service, when an API returns `401` or `403`, or when an outbound request is blocked.
+
+## Check from your own machine
+
+Use [fly sprites connectors](https://docs.fly.io/flyctl/cmd/fly_sprites_connectors) in [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later. Replace `my-sprite` with the Sprite that runs the agent:
+
+```bash
+fly sprites connectors list -s my-sprite
+fly sprites connectors find github -s my-sprite --json
+```
+
+These commands run `sprite-env` in the target Sprite. Omit `--json` for a readable summary. Use `-o` to select an organization.
+
+## List connectors over HTTP
+
+Inside a Sprites 2 Sprite, this returns the same list as `sprite-env connectors list`:
+
+```bash
+curl -sS http://sprite.internal/v1/gateway/list
+```
+
+- **`connections`**. Connectors this Sprite can use.
+- **`restricted`**. Connectors the Sprite can see but can't use. Each entry explains why and links to the policy, without giving the Sprite a gateway URL or credential.
+- **`available`**. Providers your organization can set up, including providers it has already connected.
+
+If you're [moving from Sprites 1](/sprites-2/move-from-sprites-1), connectors stay in the same organization. Check that the new Sprite's name or labels match the policy. If you created a separate organization, set up its connectors there. The [Sprites 1 gateway URL](/concepts/connectors#calling-a-connector-from-a-sprite) returns `404` on Sprites 2.
