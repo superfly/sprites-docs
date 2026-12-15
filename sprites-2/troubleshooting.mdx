@@ -56,10 +56,10 @@ fly sprites keep-awake -s dev --release
 
 Inside the Sprite, `sprite-env keep-awake --for 30m` holds the Sprite itself.
 
-To change how long a Sprite waits before it sleeps, set `idle_timeout_ms` in its config, from 10 seconds to 24 hours. To keep it running until you stop it, set `auto_idle` to `false`. Both take effect at the Sprite's next cold start. Run `ssh docs@sprites.dev` and see "Idle, wake, and keep-awake" for the details.
+To change how long a Sprite waits before it sleeps, set `idle_timeout_ms` in its config, from 10 seconds to 24 hours. To keep it running until you stop it, set `auto_idle` to `false`. Both take effect right away, even on a running Sprite. Run `ssh docs@sprites.dev` and see "Idle, wake, and keep-awake" for the details.
 
 Sprites 2 doesn't have the Sprites 1 Tasks API (`/v1/tasks`). Use a keep-awake hold instead.
-{/* ssh docs IDLE, WAKE, AND KEEP-AWAKE: default idle 30 s, idle_timeout_ms 10000 to 86400000, lease up to 1 h, settings apply at next cold start; default idle action is suspend (warm stop if it can't; sprites-api#2674, v0.5.2, 14 Dec). Beta tester hit the detached-build case on day one (Discourse 11314). */}
+{/* ssh docs IDLE, WAKE, AND KEEP-AWAKE: default idle 30 s, idle_timeout_ms 10000 to 86400000, lease up to 1 h, settings apply right away (tested 15 Dec in both directions; the ssh docs' old "next cold start" line is being corrected); default idle action is suspend (warm stop if it can't; sprites-api#2674, v0.5.2, 14 Dec). Beta tester hit the detached-build case on day one (Discourse 11314). */}
 
 ## Large uploads fail with `exec_stream_lost`
 
