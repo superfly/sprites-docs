@@ -53,11 +53,11 @@ Use these adapters when your application owns the agent loop and needs to create
 | Anthropic Connectors Directory | A hosted Sprites connector for Claude | [Platform integrations](/integrations/platform-integrations/#anthropic-connectors-directory) |
 | Claude Managed Agents | A self-hosted sandbox worker backed by Sprites | [Claude Managed Agents guide](/integrations/claude-managed-agents/) |
 | Gemini Managed Agents | A Sprite as a Bring Your Own Sandbox environment | [Gemini Managed Agents guide](/integrations/gemini-managed-agents/) |
-| Mistral AI | MCP connector setup reference for Mistral Studio | [Remote MCP Server](/integrations/remote-mcp/#client-setup) |
+| Mistral AI | Sprites tools in Mistral Studio, through a custom MCP connector to `https://mcp.fly.io` | [Fly MCP](https://fly.io/mcp/) |
 | QM by Y Combinator | A Sprites sandbox backend in a QM deployment | [Platform integrations](/integrations/platform-integrations/#qm-by-y-combinator) |
 
 ## MCP directories
 
 The [Fly MCP](https://fly.io/mcp/), which has the Sprites tools, is published as `io.fly/fly-mcp` in the official MCP registry.
 
-The older `dev.sprites/mcp` registry entry and its Smithery listing point to the deprecated Sprites MCP server. See [Registry and discovery](/integrations/remote-mcp/#registry-and-discovery) if your client still uses them.
+The older `dev.sprites/mcp` registry entry and its Smithery listing point to the deprecated Sprites MCP server. If your client still uses them, switch it to `https://mcp.fly.io`.
