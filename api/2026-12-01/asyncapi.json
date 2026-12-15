@@ -1,0 +1,612 @@
+{
+  "asyncapi": "3.0.0",
+  "info": {
+    "title": "Sprites API: WebSocket",
+    "version": "2026-12-01",
+    "description": "WebSocket surface of the Sprites API: exec sessions.\n\n## Perspective\n\nOperations are documented from the perspective of the **Sprites API server**:\n\n* `action: receive` for messages the server receives from the client.\n* `action: send` for messages the server sends to the client.\n\n## Authentication\n\nConnections authenticate with `Authorization: Bearer <token>` and provide `Sprites-Api-Version: 2026-12-01` on the HTTP upgrade request. Use the token exactly as the dashboard shows it. A successful upgrade returns `101 Switching Protocols`.\n\n## Framing\n\nChannels carry a mix of JSON control messages and binary data frames. Binary frames on exec channels are prefixed with a single stream byte (`0x00` stdin, `0x01` stdout, `0x02` stderr, `0x03` exit code, `0x04` stdin EOF). In TTY mode, binary frames are raw terminal bytes with no stream byte, and the exit code arrives as an `exit` JSON message.\n",
+    "contact": {
+      "name": "Fly.io",
+      "url": "https://sprites.dev"
+    }
+  },
+  "servers": {
+    "production": {
+      "host": "api.sprites.dev",
+      "protocol": "wss",
+      "description": "Production",
+      "security": [
+        {
+          "$ref": "#/components/securitySchemes/bearerAuth"
+        }
+      ]
+    }
+  },
+  "defaultContentType": "application/json",
+  "channels": {
+    "exec": {
+      "address": "/v1/sprites/{name}/exec",
+      "title": "Open an exec session",
+      "description": "The first message is text: `{\"type\":\"session_info\",\"session_id\":\"...\",\"tty\":true}`. Without a TTY, every binary message starts with a stream byte: 0 stdin and 4 end of stdin (sent by client), 1 stdout and 2 stderr (received from server), then 3 followed by one byte of exit status. With `tty=true`, send and receive raw terminal bytes as binary messages, send `{\"type\":\"resize\",\"rows\":R,\"cols\":C}` as text, and the session ends with `{\"type\":\"exit\",\"exit_code\":N}`. Reconnect to a running session with `id`.\n\n## Connecting\n\nA request that cannot be upgraded is answered with an HTTP status and an `Error` JSON body: `400` for a bad parameter, `401` or `403` for the token, `404` for an unknown Sprite or session, and `426` for a request without an upgrade. The socket closes with `1008 token expired` when the token that opened it expires.\n\n## Sessions\n\nA command keeps running when its socket closes. For 30 seconds after its last socket closes, its session can be reattached by passing `id`, or through `/v1/sprites/{name}/exec/{session_id}`. Reattaching with `output_offset` replays the output past that many bytes. If nothing reattaches in that time, the command is ended. A session that exits is kept for 30 more seconds, so a reattaching client receives its exit status. More than one socket may be attached to a session at once.\n\n## Close codes\n\n* `1000` with reason `exit <status>`: the command exited, after its exit message.\n* `1008`: the token expired.\n* `1011` with an error code as the reason: the session failed to open or failed while running.\n* `1012` (`sprite_restarting`, `server_restarting`, or `sprite_not_running`) and `1013`: the connection was lost but the command may still be running. Reattach.\n",
+      "parameters": {
+        "name": {
+          "description": "Sprite name within the organization."
+        }
+      },
+      "bindings": {
+        "ws": {
+          "method": "GET",
+          "headers": {
+            "type": "object",
+            "required": [
+              "Sprites-Api-Version"
+            ],
+            "properties": {
+              "Sprites-Api-Version": {
+                "type": "string",
+                "description": "The API version.",
+                "default": "2026-12-01"
+              }
+            }
+          },
+          "query": {
+            "$ref": "#/components/schemas/OpenExecQuery"
+          },
+          "bindingVersion": "0.1.0"
+        }
+      },
+      "messages": {
+        "SessionInfo": {
+          "$ref": "#/components/messages/SessionInfo"
+        },
+        "Stdout": {
+          "$ref": "#/components/messages/Stdout"
+        },
+        "Stderr": {
+          "$ref": "#/components/messages/Stderr"
+        },
+        "ExitCode": {
+          "$ref": "#/components/messages/ExitCode"
+        },
+        "TerminalOutput": {
+          "$ref": "#/components/messages/TerminalOutput"
+        },
+        "Exit": {
+          "$ref": "#/components/messages/Exit"
+        },
+        "Stdin": {
+          "$ref": "#/components/messages/Stdin"
+        },
+        "StdinEof": {
+          "$ref": "#/components/messages/StdinEof"
+        },
+        "TerminalInput": {
+          "$ref": "#/components/messages/TerminalInput"
+        },
+        "Resize": {
+          "$ref": "#/components/messages/Resize"
+        },
+        "Signal": {
+          "$ref": "#/components/messages/Signal"
+        }
+      }
+    },
+    "attachExec": {
+      "address": "/v1/sprites/{name}/exec/{session_id}",
+      "title": "Attach to an exec session",
+      "description": "Reconnects to a session that kept running after its socket closed. Same messages as opening a session.",
+      "parameters": {
+        "name": {
+          "description": "Sprite name within the organization."
+        },
+        "session_id": {
+          "description": "Exec session ID, from `session_info` or the session list."
+        }
+      },
+      "bindings": {
+        "ws": {
+          "method": "GET",
+          "headers": {
+            "type": "object",
+            "required": [
+              "Sprites-Api-Version"
+            ],
+            "properties": {
+              "Sprites-Api-Version": {
+                "type": "string",
+                "description": "The API version.",
+                "default": "2026-12-01"
+              }
+            }
+          },
+          "query": {
+            "$ref": "#/components/schemas/AttachExecQuery"
+          },
+          "bindingVersion": "0.1.0"
+        }
+      },
+      "messages": {
+        "SessionInfo": {
+          "$ref": "#/components/messages/SessionInfo"
+        },
+        "Stdout": {
+          "$ref": "#/components/messages/Stdout"
+        },
+        "Stderr": {
+          "$ref": "#/components/messages/Stderr"
+        },
+        "ExitCode": {
+          "$ref": "#/components/messages/ExitCode"
+        },
+        "TerminalOutput": {
+          "$ref": "#/components/messages/TerminalOutput"
+        },
+        "Exit": {
+          "$ref": "#/components/messages/Exit"
+        },
+        "Stdin": {
+          "$ref": "#/components/messages/Stdin"
+        },
+        "StdinEof": {
+          "$ref": "#/components/messages/StdinEof"
+        },
+        "TerminalInput": {
+          "$ref": "#/components/messages/TerminalInput"
+        },
+        "Resize": {
+          "$ref": "#/components/messages/Resize"
+        },
+        "Signal": {
+          "$ref": "#/components/messages/Signal"
+        }
+      }
+    }
+  },
+  "operations": {
+    "execReceive": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/exec"
+      },
+      "title": "Open an exec session: messages from client",
+      "summary": "Messages the Sprites API receives from the client.",
+      "messages": [
+        {
+          "$ref": "#/channels/exec/messages/Stdin"
+        },
+        {
+          "$ref": "#/channels/exec/messages/StdinEof"
+        },
+        {
+          "$ref": "#/channels/exec/messages/TerminalInput"
+        },
+        {
+          "$ref": "#/channels/exec/messages/Resize"
+        },
+        {
+          "$ref": "#/channels/exec/messages/Signal"
+        }
+      ]
+    },
+    "execSend": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/exec"
+      },
+      "title": "Open an exec session: messages to client",
+      "summary": "Messages the Sprites API sends to the client.",
+      "messages": [
+        {
+          "$ref": "#/channels/exec/messages/SessionInfo"
+        },
+        {
+          "$ref": "#/channels/exec/messages/Stdout"
+        },
+        {
+          "$ref": "#/channels/exec/messages/Stderr"
+        },
+        {
+          "$ref": "#/channels/exec/messages/ExitCode"
+        },
+        {
+          "$ref": "#/channels/exec/messages/TerminalOutput"
+        },
+        {
+          "$ref": "#/channels/exec/messages/Exit"
+        }
+      ]
+    },
+    "attachExecReceive": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/attachExec"
+      },
+      "title": "Attach to an exec session: messages from client",
+      "summary": "Messages the Sprites API receives from the client.",
+      "messages": [
+        {
+          "$ref": "#/channels/attachExec/messages/Stdin"
+        },
+        {
+          "$ref": "#/channels/attachExec/messages/StdinEof"
+        },
+        {
+          "$ref": "#/channels/attachExec/messages/TerminalInput"
+        },
+        {
+          "$ref": "#/channels/attachExec/messages/Resize"
+        },
+        {
+          "$ref": "#/channels/attachExec/messages/Signal"
+        }
+      ]
+    },
+    "attachExecSend": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/attachExec"
+      },
+      "title": "Attach to an exec session: messages to client",
+      "summary": "Messages the Sprites API sends to the client.",
+      "messages": [
+        {
+          "$ref": "#/channels/attachExec/messages/SessionInfo"
+        },
+        {
+          "$ref": "#/channels/attachExec/messages/Stdout"
+        },
+        {
+          "$ref": "#/channels/attachExec/messages/Stderr"
+        },
+        {
+          "$ref": "#/channels/attachExec/messages/ExitCode"
+        },
+        {
+          "$ref": "#/channels/attachExec/messages/TerminalOutput"
+        },
+        {
+          "$ref": "#/channels/attachExec/messages/Exit"
+        }
+      ]
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Sprites API token, sent as `Authorization: Bearer <token>` on the upgrade request."
+      }
+    },
+    "schemas": {
+      "OpenExecQuery": {
+        "type": "object",
+        "description": "Query parameters. Pass `cmd` to start a command, or `id` to reattach to a session.",
+        "properties": {
+          "cmd": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "One argument of the command."
+          },
+          "tty": {
+            "type": "boolean",
+            "default": false,
+            "description": "Allocate a terminal."
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 30,
+            "description": "Terminal rows."
+          },
+          "cols": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 120,
+            "description": "Terminal columns."
+          },
+          "env": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "`KEY=VALUE`."
+          },
+          "dir": {
+            "type": "string",
+            "maxLength": 4096,
+            "description": "Working directory."
+          },
+          "user": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "Run as this user instead of the image's default user: a user name, a uid, or `user:group`. A user the image doesn't have fails the command."
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Reattach to this session instead."
+          },
+          "output_offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Replay output from this byte offset."
+          }
+        }
+      },
+      "AttachExecQuery": {
+        "type": "object",
+        "properties": {
+          "output_offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Replay output from this byte offset."
+          }
+        }
+      },
+      "SessionInfo": {
+        "type": "object",
+        "required": [
+          "type",
+          "session_id",
+          "tty"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "session_info"
+          },
+          "session_id": {
+            "type": "string",
+            "description": "The session's ID, for reattaching and for `POST /v1/sprites/{name}/exec/{session_id}/kill`."
+          },
+          "tty": {
+            "type": "boolean",
+            "description": "Whether the session has a terminal, which decides the framing of the messages that follow."
+          }
+        }
+      },
+      "Exit": {
+        "type": "object",
+        "required": [
+          "type",
+          "exit_code"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "exit"
+          },
+          "exit_code": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255,
+            "description": "The command's exit status. A status outside 0 to 255 is reported as 1."
+          }
+        }
+      },
+      "Resize": {
+        "type": "object",
+        "required": [
+          "type",
+          "rows",
+          "cols"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "resize"
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "cols": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "Signal": {
+        "type": "object",
+        "required": [
+          "type",
+          "signal"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "signal"
+          },
+          "signal": {
+            "type": "string",
+            "enum": [
+              "HUP",
+              "INT",
+              "QUIT",
+              "KILL",
+              "TERM"
+            ]
+          }
+        }
+      }
+    },
+    "messages": {
+      "SessionInfo": {
+        "name": "SessionInfo",
+        "title": "Session info",
+        "summary": "The first message on every socket, as text.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/SessionInfo"
+        },
+        "examples": [
+          {
+            "name": "default",
+            "payload": {
+              "type": "session_info",
+              "session_id": "8f1c2a7e",
+              "tty": false
+            }
+          }
+        ]
+      },
+      "Stdout": {
+        "name": "Stdout",
+        "title": "stdout (0x01)",
+        "summary": "Output on stdout, without a TTY. Binary, prefixed with `0x01`.",
+        "contentType": "application/octet-stream",
+        "payload": {
+          "type": "string",
+          "format": "binary"
+        },
+        "examples": [
+          {
+            "name": "frame",
+            "payload": "0x01 0x66 0x6f 0x6f 0x0a ('foo\\n')"
+          }
+        ]
+      },
+      "Stderr": {
+        "name": "Stderr",
+        "title": "stderr (0x02)",
+        "summary": "Output on stderr, without a TTY. Binary, prefixed with `0x02`.",
+        "contentType": "application/octet-stream",
+        "payload": {
+          "type": "string",
+          "format": "binary"
+        },
+        "examples": [
+          {
+            "name": "frame",
+            "payload": "0x02 0x6f 0x6f 0x70 0x73 0x0a ('oops\\n')"
+          }
+        ]
+      },
+      "ExitCode": {
+        "name": "ExitCode",
+        "title": "Exit status (0x03)",
+        "summary": "The command exited, without a TTY. Binary: `0x03` followed by one byte of exit status. A status outside 0 to 255 is reported as 1. The socket then closes with 1000.",
+        "contentType": "application/octet-stream",
+        "payload": {
+          "type": "string",
+          "format": "binary"
+        },
+        "examples": [
+          {
+            "name": "frame",
+            "payload": "0x03 0x07 (exit status 7)"
+          }
+        ]
+      },
+      "TerminalOutput": {
+        "name": "TerminalOutput",
+        "title": "Terminal output",
+        "summary": "Raw terminal bytes, with a TTY. Binary, with no stream byte. stdout and stderr are merged.",
+        "contentType": "application/octet-stream",
+        "payload": {
+          "type": "string",
+          "format": "binary"
+        }
+      },
+      "Exit": {
+        "name": "Exit",
+        "title": "Exit",
+        "summary": "The command exited, with a TTY, as text. The socket then closes with 1000.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/Exit"
+        },
+        "examples": [
+          {
+            "name": "default",
+            "payload": {
+              "type": "exit",
+              "exit_code": 0
+            }
+          }
+        ]
+      },
+      "Stdin": {
+        "name": "Stdin",
+        "title": "stdin (0x00)",
+        "summary": "Input on stdin, without a TTY. Binary, prefixed with `0x00`.",
+        "contentType": "application/octet-stream",
+        "payload": {
+          "type": "string",
+          "format": "binary"
+        },
+        "examples": [
+          {
+            "name": "frame",
+            "payload": "0x00 0x68 0x69 0x0a ('hi\\n')"
+          }
+        ]
+      },
+      "StdinEof": {
+        "name": "StdinEof",
+        "title": "End of stdin (0x04)",
+        "summary": "Closes the command's stdin, without a TTY. Binary: the single byte `0x04`. Send it at once for a command that reads no input.",
+        "contentType": "application/octet-stream",
+        "payload": {
+          "type": "string",
+          "format": "binary"
+        },
+        "examples": [
+          {
+            "name": "frame",
+            "payload": "0x04"
+          }
+        ]
+      },
+      "TerminalInput": {
+        "name": "TerminalInput",
+        "title": "Terminal input",
+        "summary": "Raw terminal bytes, with a TTY. Binary, with no stream byte.",
+        "contentType": "application/octet-stream",
+        "payload": {
+          "type": "string",
+          "format": "binary"
+        }
+      },
+      "Resize": {
+        "name": "Resize",
+        "title": "Resize",
+        "summary": "Sets the terminal size, as text. Only meaningful with a TTY.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/Resize"
+        },
+        "examples": [
+          {
+            "name": "default",
+            "payload": {
+              "type": "resize",
+              "rows": 50,
+              "cols": 180
+            }
+          }
+        ]
+      },
+      "Signal": {
+        "name": "Signal",
+        "title": "Signal",
+        "summary": "Sends a signal to the command, as text.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "#/components/schemas/Signal"
+        },
+        "examples": [
+          {
+            "name": "default",
+            "payload": {
+              "type": "signal",
+              "signal": "INT"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

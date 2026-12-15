@@ -4,9 +4,9 @@ sidebarTitle: "Getting started"
 description: "Create your first Sprites 2 Sprite, run commands in it, open a shell and put a web app online, using SSH or the HTTP API."
 ---
 
-<Warning>
-Sprites 2 is in public beta. This page applies only to Sprites 2. For Sprites 1, see the [Quickstart](/quickstart).
-</Warning>
+<Note>
+This page applies only to Sprites 2. For Sprites 1, see the [Quickstart](/quickstart).
+</Note>
 
 This guide walks you through creating a Sprite, running a command in it, opening a shell, serving a web page and cleaning up. Every step shows both ways to control Sprites 2: SSH and the HTTP API.
 
@@ -14,7 +14,7 @@ This guide walks you through creating a Sprite, running a command in it, opening
 
 You need:
 
-- A Sprites 2 organization, created with **Try the beta**. See [Get access](/sprites-2/overview#get-access).
+- An organization that creates new Sprites on Sprites 2. Organizations new to Sprites start on Sprites 2. For an organization that already uses Sprites, turn on Sprites 2 in its settings or create a separate Sprites 2 organization. See [Get access](/sprites-2/overview#get-access).
 - An SSH client, for the SSH examples.
 - A token for your Sprites 2 organization, for the HTTP API examples. Create one in the Fly.io dashboard at `fly.io/dashboard/ORG/sprites`.
 
@@ -44,14 +44,14 @@ There are two SSH addresses:
 export SPRITES_TOKEN=...   # your organization token
 API=https://api.sprites.dev/v1
 AUTH="Authorization: Bearer $SPRITES_TOKEN"
-BETA="Sprites-Api-Beta: 2026-12-01"
+API_VERSION="Sprites-Api-Version: 2026-12-01"
 JSON="Content-Type: application/json"
 ```
 
-The full API is described in OpenAPI at `https://api.sprites.dev/openapi.json?version=beta-2026-12-01`.
+The full API is described in OpenAPI at `https://api.sprites.dev/openapi.json?version=2026-12-01`.
 
 <Warning>
-Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` describes the Sprites 1 API.
+Without `?version=2026-12-01`, `https://api.sprites.dev/openapi.json` describes the Sprites 1 API.
 </Warning>
 
 ## Create and use a Sprite
@@ -64,7 +64,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     ```
 
     ```bash HTTP API
-    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+    curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
       -d '{"name":"dev"}'
     ```
     </CodeGroup>
@@ -79,10 +79,25 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     ```
 
     ```bash HTTP API
-    curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$BETA" -H "$JSON" \
+    curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
       -d '{"argv":["/bin/sh","-lc","uname -a && pwd"]}'
     ```
     </CodeGroup>
+
+    Over SSH and the HTTP API, a command is stopped after 30 seconds unless you set a longer timeout, up to 600000 ms (10 minutes). Installs and builds usually need one. For work that runs longer, see [Troubleshooting](/sprites-2/troubleshooting#a-command-stops-after-30-seconds).
+
+    <CodeGroup>
+    ```bash SSH
+    ssh my-org@sprites.dev sprite exec dev --timeout-ms 300000 'npm ci'
+    ```
+
+    ```bash HTTP API
+    curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+      -d '{"command":"npm ci","timeout_ms":300000}'
+    ```
+    </CodeGroup>
+
+    A command that runs out of time is killed, and the response ends with an `exec_timeout` error.
   </Step>
 
   <Step title="Open a shell">
@@ -127,7 +142,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     ```
 
     ```bash HTTP API
-    curl -sS "$API/sprites/dev" -H "$AUTH" -H "$BETA"
+    curl -sS "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION"
     ```
     </CodeGroup>
 
@@ -136,6 +151,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     | State | SSH | HTTP API |
     |-------|-----|----------|
     | Running | `running` | `running` |
+    | Suspended, carries on where it was | `suspended` | `suspended` |
     | Stopped, quick to wake | `warm_stopped` | `warm` |
     | Stopped, disk only | `stopped` | `cold` |
   </Step>
@@ -147,7 +163,7 @@ Without `?version=beta-2026-12-01`, `https://api.sprites.dev/openapi.json` descr
     ```
 
     ```bash HTTP API
-    curl -sS -X DELETE "$API/sprites/dev" -H "$AUTH" -H "$BETA"
+    curl -sS -X DELETE "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION"
     ```
     </CodeGroup>
 
@@ -167,7 +183,7 @@ ssh my-org@sprites.dev sprite create agent ghcr.io/acme/agent-env:1.4
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name":"agent","config":{"image_url":"ghcr.io/acme/agent-env:1.4"}}'
 ```
 </CodeGroup>
@@ -175,6 +191,15 @@ curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
 The image needs an explicit tag, such as `:1.4`, or a digest, such as `@sha256:...`. A missing tag or `latest` is refused. The image also needs a `linux/amd64` variant.
 
 The first time an image is used, pulling it can take minutes. Commands run as the image's default user: `sprite` in the base image, root in most others.
+
+To run a command as another user, pass `user` with the exec: a user name, a uid, or `user:group`, as in an image's `USER`. For example, as root:
+
+```bash
+curl -sS -X POST "$API/sprites/agent/exec" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"argv":["id","-un"],"user":"root"}'
+```
+
+A user that doesn't exist in the image fails the command with `unknown OCI user`.
 
 The image is fixed when you create the Sprite. To move to a new version of the image, create a new Sprite.
 
@@ -192,7 +217,7 @@ ssh my-org@sprites.dev sprite create agent ghcr.io/acme/agent-env:1.4 --image-au
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name":"agent","config":{"image_url":"ghcr.io/acme/agent-env:1.4","image_auth":"'"$IMAGE_AUTH"'"}}'
 ```
 </CodeGroup>
@@ -209,7 +234,7 @@ ssh my-org@sprites.dev sprite create box ghcr.io/acme/systemd-box:1.0 --init sys
 ```
 
 ```bash HTTP API
-curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$BETA" -H "$JSON" \
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name":"box","config":{"image_url":"ghcr.io/acme/systemd-box:1.0","init":"systemd"}}'
 ```
 </CodeGroup>
@@ -244,7 +269,7 @@ If the image can't be used, the create, or a later start, fails with one of thes
 Commands that change a Sprite, such as create, start, stop, exec, checkpoint and fork, stream their results as one JSON object per line. They return HTTP 200 even when they fail, so an error can arrive inside the stream:
 
 ```json
-{"type":"error","error":{"code":"exec_timeout","message":"Command timed out.","request_id":"GN4c..."}}
+{"type":"error","error":{"code":"exec_timeout","message":"Command timed out after 30 seconds. Raise timeout_ms or --timeout-ms, up to 600000 (10 minutes).","request_id":"GN4c..."}}
 ```
 
 Read to the last line and check for `"type":"error"`. When an error includes a `request_id`, include it when you report a problem.
@@ -255,7 +280,36 @@ Errors that happen before the stream starts use normal HTTP status codes, such a
 When you pipe SSH control plane output into `jq`, use `ssh -T`. Forcing a terminal with `ssh -t` can garble the output.
 </Tip>
 
+## Get binary output from a command
+
+Over SSH and the HTTP API, exec sends a command's output as JSON text. Bytes that aren't valid UTF-8 are replaced with `�`, and the event has `"lossy": true`. To get the exact bytes over HTTP, set `output_encoding` to `base64`. These examples use the `dev` Sprite, so create it again if you deleted it.
+
+```bash
+curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"argv":["gzip","-c","/etc/os-release"],"output_encoding":"base64","stream":false}' \
+  | jq -r 'if .error then error(.error) else select(.type == "exec") | .stdout end' \
+  | base64 --decode > os-release.gz
+```
+
+This keeps only `stdout`, so it doesn't show whether the command failed or its output was cut. In a script, save the response first and check that the final event has `"exit_status": 0` and `"truncated": false`.
+
+With `base64`, `stdout`, `stderr` and each event's `data` are encoded, and the event has `"encoding": "base64"`. If you read the stream as it arrives, decode each event's `data` on its own.
+
+The final event keeps 1 MiB each of stdout and stderr unless you set `max_output_bytes`, up to 10485760 (10 MiB). If it had to cut either one, it has `"truncated": true`. The `stdout` and `stderr` events carry all the output. With `"stream":false` you don't get those events, so anything past the limit is lost. To copy larger files, use `scp`.
+
+Over SSH, `sprite exec` always sends text. Run the command at the Sprite's own address to get the exact bytes:
+
+```bash
+ssh dev--default--my-org@sprites.dev 'gzip -c /etc/os-release' > os-release.gz
+```
+
+`fly sprites exec` also sends the exact bytes:
+
+```bash
+fly sprites exec -s dev -- gzip -c /etc/os-release > os-release.gz
+```
+
 ## Next steps
 
-- Read the [Sprites 2 overview](/sprites-2/overview) for limits and what's not in the beta yet.
+- Read the [Sprites 2 overview](/sprites-2/overview) for limits and what's not available yet.
 - Run `ssh docs@sprites.dev` for the complete Sprites 2 reference. You don't need an account.
