@@ -84,7 +84,7 @@ Without `?version=2026-12-01`, `https://api.sprites.dev/openapi.json` describes 
     ```
     </CodeGroup>
 
-    A command is stopped after 30 seconds unless you set a longer timeout, up to 600000 ms (10 minutes). Installs and builds usually need one:
+    A command is stopped after 30 seconds unless you set a longer timeout, up to 600000 ms (10 minutes). Installs and builds usually need one. For work that runs longer, see [Troubleshooting](/sprites-2/troubleshooting#a-command-stops-after-30-seconds).
 
     <CodeGroup>
     ```bash SSH
@@ -92,7 +92,7 @@ Without `?version=2026-12-01`, `https://api.sprites.dev/openapi.json` describes 
     ```
 
     ```bash HTTP API
-    curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$BETA" -H "$JSON" \
+    curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
       -d '{"command":"npm ci","timeout_ms":300000}'
     ```
     </CodeGroup>
@@ -260,7 +260,7 @@ If the image can't be used, the create, or a later start, fails with one of thes
 Commands that change a Sprite, such as create, start, stop, exec, checkpoint and fork, stream their results as one JSON object per line. They return HTTP 200 even when they fail, so an error can arrive inside the stream:
 
 ```json
-{"type":"error","error":{"code":"exec_timeout","message":"Command timed out. Commands stop after 30 seconds unless you set timeout_ms or --timeout-ms (at most 600000).","request_id":"GN4c..."}}
+{"type":"error","error":{"code":"exec_timeout","message":"Command timed out after 30 seconds. Raise timeout_ms or --timeout-ms, up to 600000 (10 minutes).","request_id":"GN4c..."}}
 ```
 
 This one means the command ran past its timeout: 30 seconds, unless you set `timeout_ms`.
