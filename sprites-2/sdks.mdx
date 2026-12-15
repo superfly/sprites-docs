@@ -17,14 +17,7 @@ The Go, JavaScript, Python and Elixir SDKs work with both versions of Sprites. S
 | [Go](https://github.com/superfly/sprites-go) | v0.3.3 |
 | [JavaScript](https://github.com/superfly/sprites-js) | 0.3.0 |
 | [Python](https://github.com/superfly/sprites-py) | 0.9.0 |
-| [Elixir](https://github.com/superfly/sprites-ex) | 0.3.0, from the GitHub tag |
-
-Elixir 0.3.0 isn't on Hex yet. Until it is, install it from GitHub in `mix.exs`:
-
-```elixir
-{:sprites, github: "superfly/sprites-ex", tag: "v0.3.0"}
-```
-{/* 15 Dec (jphenow): Hex still has 0.2.4. This dependency line fetched and compiled, with the automation functions present. Once 0.3.0 is on Hex, drop this block and the "from the GitHub tag" note in the table. */}
+| [Elixir](https://github.com/superfly/sprites-ex) | 0.3.0 |
 
 Older releases can fail when you send more than 1 MiB of stdin in one write. Older JavaScript, Python and Elixir releases also don't have automation methods. Before v0.3.3, the Go SDK's `ExitCode()` could return `0` for a failed command if its context was canceled as the command exited.
 
