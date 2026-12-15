@@ -171,6 +171,7 @@ Streamed responses report errors inside the stream, so check the last line. See 
 | `name_being_deleted` | A Sprite with that name is still being deleted | Retry in a few seconds |
 | `exec_timeout` | The command ran past its timeout | Raise `timeout_ms` or `--timeout-ms`, up to 600000 |
 | `exec_stream_lost` | The output stream was lost | Check whether the command is still running before you rerun it |
+| `sprite_spend_limit_reached` | The Sprite reached its monthly spend limit and is stopped | An organization admin can raise or remove the limit. See [Start the Sprite again](/sprites-2/spend-limits#start-the-sprite-again) |
 | `org_limit_exceeded` | Your organization reached a limit, such as running Sprites | Stop Sprites you don't need, or wait for `Retry-After` |
 | `rate_limited` | Too many requests, such as Sprite creates, in a short time | Wait for `Retry-After`, then retry |
 | `service_not_running` | The service isn't running | Start it, or check its logs for why it stopped |
