@@ -280,6 +280,35 @@ Errors that happen before the stream starts use normal HTTP status codes, such a
 When you pipe SSH control plane output into `jq`, use `ssh -T`. Forcing a terminal with `ssh -t` can garble the output.
 </Tip>
 
+## Get binary output from a command
+
+Over SSH and the HTTP API, exec sends a command's output as JSON text. Bytes that aren't valid UTF-8 are replaced with `�`, and the event has `"lossy": true`. To get the exact bytes over HTTP, set `output_encoding` to `base64`. These examples use the `dev` Sprite, so create it again if you deleted it.
+
+```bash
+curl -sS -X POST "$API/sprites/dev/exec" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"argv":["gzip","-c","/etc/os-release"],"output_encoding":"base64","stream":false}' \
+  | jq -r 'if .error then error(.error) else select(.type == "exec") | .stdout end' \
+  | base64 --decode > os-release.gz
+```
+
+This keeps only `stdout`, so it doesn't show whether the command failed or its output was cut. In a script, save the response first and check that the final event has `"exit_status": 0` and `"truncated": false`.
+
+With `base64`, `stdout`, `stderr` and each event's `data` are encoded, and the event has `"encoding": "base64"`. If you read the stream as it arrives, decode each event's `data` on its own.
+
+The final event keeps 1 MiB each of stdout and stderr unless you set `max_output_bytes`, up to 10485760 (10 MiB). If it had to cut either one, it has `"truncated": true`. The `stdout` and `stderr` events carry all the output. With `"stream":false` you don't get those events, so anything past the limit is lost. To copy larger files, use `scp`.
+
+Over SSH, `sprite exec` always sends text. Run the command at the Sprite's own address to get the exact bytes:
+
+```bash
+ssh dev--default--my-org@sprites.dev 'gzip -c /etc/os-release' > os-release.gz
+```
+
+`fly sprites exec` also sends the exact bytes:
+
+```bash
+fly sprites exec -s dev -- gzip -c /etc/os-release > os-release.gz
+```
+
 ## Next steps
 
 - Read the [Sprites 2 overview](/sprites-2/overview) for limits and what's not available yet.
