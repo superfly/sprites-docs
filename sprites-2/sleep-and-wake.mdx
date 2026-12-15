@@ -34,7 +34,8 @@ The lifecycle goes like this:
 5. **Cold.** If the host later needs the capacity, a warm Sprite goes cold. Its disk is still fully preserved.
 6. **Wake.** The next request, exec or automation starts it again, from suspended, warm or cold.
 
-A suspended Sprite carries on where its processes were. A warm stop ends background processes and frees their memory, and the next wake starts the Sprite's services again. To warm-stop an idle Sprite instead of suspending it, create it with `--warm-when-idle` (HTTP: `"config": {"auto_idle": "warm"}`). A Sprite with a network policy, an ephemeral disk or more than 16 GiB of memory can't be suspended, and it warm-stops instead.
+A suspended Sprite carries on where its processes were. A warm stop ends background processes and frees their memory, and the next wake starts the Sprite's services again. To warm-stop an idle Sprite instead of suspending it, create it with `--warm-when-idle` (HTTP: `"config": {"auto_idle": "warm"}`). A Sprite with an ephemeral disk or more than 16 GiB of memory can't be suspended, and it warm-stops instead. So can a Sprite with a network policy, on hosts that can't suspend one.
+{/* 15 Dec: tested on a Sprites 2 org. a Sprite with a network policy suspended. sprites-api unsuspendable_reason/1 (runtime.ex): network policy blocks suspend only without a confirmed egress CA or on a host without the strict-egress hibernate feature. */}
 {/* sprites-api#2674 (v0.5.2, 14 Dec) made suspend the idle default; jphenow's 14 Dec suggestion predates it and described warm stop as the default. ssh docs IDLE, WAKE, AND KEEP-AWAKE and START, STOP, AND SUSPEND. */}
 
 ### What keeps a Sprite awake
@@ -86,7 +87,7 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
     ```
     </CodeGroup>
 
-    {/* TODO(verify): config.image_url is not in the beta OpenAPI spec's SpriteConfig, though getting-started uses it. */}
+    {/* 15 Dec: tested on a Sprites 2 org. config.image_url created an ubuntu:24.04 Sprite over HTTP, same as SSH. */}
 
     <Note>
     The first time you use a new image, pulling it can take minutes. To create Sprites from it quickly, prepare a Sprite once and [fork it](/sprites-2/forking).
@@ -109,17 +110,12 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
   <Step title="Let it go to sleep">
     Do nothing. After 30 seconds without activity, it suspends. To check:
 
-    <CodeGroup>
-    ```bash SSH
+    ```bash
     ssh my-org@sprites.dev sprite get api
     ```
 
-    ```bash HTTP API
-    curl -sS "$API/sprites/api" -H "$AUTH" -H "$API_VERSION"
-    ```
-    </CodeGroup>
-
-    Look for `"status":"suspended"`. A Sprite that can't be suspended, or that's set to warm-stop when idle, shows `"status":"warm_stopped"` over SSH, or `"status":"warm"` over HTTP.
+    Look for `"status":"suspended"`. A Sprite that can't be suspended, or that's set to warm-stop when idle, shows `"status":"warm_stopped"`.
+    {/* 15 Dec: tested on a Sprites 2 org. three times, GET /v1/sprites/NAME answered "running" for a Sprite that sprite get showed as suspended, read before and after the SSH call. Presenter code means to return "suspended"; reported to Jon. HTTP tab left out until fixed. */}
   </Step>
 
   <Step title="Wake it by using it">
@@ -148,9 +144,8 @@ curl -sS -X PUT "$API/sprites/api" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
 ```
 </CodeGroup>
 
-<Note>
-Idle settings take effect at the Sprite's next cold start. A Sprite that's running or warm keeps its old policy until then.
-</Note>
+A change to auto-sleep takes effect right away, even on a running Sprite.
+{/* 15 Dec: tested on a Sprites 2 org. a running Sprite updated with --no-auto-idle stayed running past 50 s; an always-on Sprite updated with --auto-idle suspended within 60 s. No cold start either time. ssh docs IDLE, WAKE, AND KEEP-AWAKE still say idle settings apply at the next cold start; asked Jon. */}
 
 To stop a Sprite from sleeping at all, see [Keep a Sprite always on](/sprites-2/always-on).
 

@@ -4,7 +4,7 @@ sidebarTitle: "Always-on Sprites"
 description: "Turn off auto-sleep so a Sprite keeps running until you stop it, for queue consumers, long-running agents and other continuous work."
 ---
 
-{/* Ported from s2docs content/features/always-on-compute.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+{/* Ported from s2docs content/features/always-on-compute.md (Kate, 29 Oct). 15 Dec: create with auto-idle off (SSH and HTTP), keep-awake, the 10 s and 24 h idle timeout bounds, leases and stop all tested on a Sprites 2 org. service register syntax matches sprites-api ssh docs MANAGED SERVICES. */}
 
 Normally a Sprite [goes to sleep when it's idle](/sprites-2/sleep-and-wake). For continuous workloads, such as a queue consumer, a long-running agent or a bot that holds a connection open, you can turn that off. An always-on Sprite keeps running until you stop it.
 
@@ -95,14 +95,8 @@ To turn auto-sleep back on:
 ssh my-org@sprites.dev sprite update api --auto-idle
 ```
 
-<Warning>
-Idle settings take effect at the Sprite's next cold start. A Sprite that's running or warm keeps its old policy until then. If you turn auto-sleep back on, the Sprite keeps running, and billing, until its next cold start. To apply a change now, cold-stop the Sprite and start it again:
-
-```bash
-ssh my-org@sprites.dev sprite stop api --cold
-ssh my-org@sprites.dev sprite start api
-```
-</Warning>
+The change takes effect right away. You don't need to restart the Sprite.
+{/* 15 Dec: tested both directions on running Sprites, no cold start needed. The earlier warning came from Kate's Oct source and matches ssh docs IDLE, WAKE, AND KEEP-AWAKE; asked Jon which is right. */}
 
 ## Use a longer idle timeout instead
 
