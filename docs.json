@@ -61,6 +61,7 @@
               "integrations/gemini-managed-agents",
               "integrations/cursor-cloud-agents",
               "integrations/cortex-code",
+              "integrations/nanocode",
               "integrations/platform-integrations"
             ]
           },

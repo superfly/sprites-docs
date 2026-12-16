@@ -1,0 +1,126 @@
+---
+title: Nanocode
+description: "Run a Nanocode Hand on a Sprite. Keep your model credentials and session on your laptop while the Sprite runs commands and keeps your checkout between sessions."
+---
+
+<Warning>
+This guide uses [Sprites 2](/sprites-2/overview). See [Get access](/sprites-2/overview#get-access).
+</Warning>
+
+[Nanocode](https://nanocode.xyz/) calls the process that talks to the model and saves your session the **brain**. A **Hand** runs tools for the brain. You can keep the brain on your laptop and use a Sprite as a Linux build machine, with your checkout, installed tools and build cache ready the next time you connect.
+
+## How it works
+
+The Hand listens on the Sprite's loopback interface. `fly sprites proxy` forwards a port on your laptop to that listener. The brain connects over WebSocket and authenticates with a shared token. You don't need a public URL or a model API key on the Sprite.
+
+The Hand works on files in the Sprite. Connecting doesn't copy your laptop's checkout or sync changes back. Use Git to move changes between the two machines.
+
+## Before you begin
+
+- Install [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later on your laptop and sign in with `fly auth login`.
+- [Install Nanocode](https://github.com/nanocodexyz/nanocode#readme) on your laptop and configure a model provider. Check the version with `nanocode --version`.
+- Open three terminals on your laptop. Replace `my-org` with your Sprites 2 organization in each one.
+
+## Connect a Hand
+
+<Steps>
+  <Step title="Create a Sprite in terminal 1">
+    ```bash
+    fly sprites create -o my-org nano-build --skip-console
+    fly sprites console -o my-org -s nano-build --no-port-forward
+    ```
+
+    The second command opens a shell on the Sprite. `--no-port-forward` leaves port forwarding to terminal 2.
+  </Step>
+  <Step title="Prepare the workspace on the Sprite">
+    In the Sprite shell, install Nanocode and check that the version matches your laptop's. This example uses an empty directory. For a project, clone your repository into `~/work` instead.
+
+    ```bash
+    curl -fsSL https://nanocode.xyz/install | sh
+    ~/.nanocode/bin/nanocode --version
+    mkdir -p ~/work
+    cd ~/work
+    openssl rand -hex 16 > sprite-check.txt
+    sha256sum sprite-check.txt
+    ```
+
+    Keep the checksum to compare with the brain's answer.
+  </Step>
+  <Step title="Start the Hand on the Sprite">
+    Still in terminal 1, generate a fresh pairing token outside the checkout. Anyone with the token and access to the listener can run commands as your Sprite user.
+
+    ```bash
+    (umask 077 && openssl rand -hex 32 > ~/.nanocode-hand-token) &&
+    NANOCODE_RUNNER_TOKEN="$(cat ~/.nanocode-hand-token)" \
+      ~/.nanocode/bin/nanocode hand --listen 127.0.0.1:19100 --name build-box -C "$PWD"
+    ```
+
+    Wait for `hand: listening` and leave the Hand running.
+  </Step>
+  <Step title="Forward the port in terminal 2">
+    On your laptop, run:
+
+    ```bash
+    fly sprites proxy -o my-org -s nano-build 19100
+    ```
+
+    Leave this command running. Use `fly sprites proxy`, not the older `sprite proxy` command.
+  </Step>
+  <Step title="Connect the brain in terminal 3">
+    On your laptop, read the pairing token through flyctl without printing it. Start Nanocode in an empty local directory so you can tell the two workspaces apart.
+
+    ```bash
+    mkdir -p ~/nano-client
+    cd ~/nano-client
+    token=$(fly sprites exec -o my-org -s nano-build -- sh -c 'cat ~/.nanocode-hand-token') &&
+    NANOCODE_RUNNER_TOKEN="$token" nanocode \
+      --runner-connect ws://127.0.0.1:19100 --runner-mode replace
+    ```
+
+    `replace` tells Nanocode to use the Hand instead of its local tools. Before asking it to edit files, ask it to run:
+
+    ```bash
+    uname -s
+    pwd
+    sha256sum sprite-check.txt
+    ```
+
+    Expect `Linux`, the Sprite's `work` directory and the checksum from terminal 1. If any differ, stop and check the connection before continuing. Treat `replace` as a routing preference, not a security boundary.
+  </Step>
+</Steps>
+
+## Disconnect and reconnect
+
+Quit Nanocode in terminal 3 and run `unset token`. Stop the proxy in terminal 2 with Ctrl+C. In terminal 1, press Ctrl+C to stop the Hand, then run:
+
+```bash
+rm -f ~/.nanocode-hand-token
+exit
+```
+
+An open console keeps the Sprite awake. Once you close it and nothing else is using the Sprite, it can sleep. To reconnect, open the console again, run `cd ~/work` and repeat the steps starting with **Start the Hand**. The files and installed tools stay on the Sprite.
+
+If you no longer need the Sprite, save any work you want to keep, then delete it and its files from your laptop:
+
+```bash
+fly sprites destroy -o my-org nano-build
+```
+
+## Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| Port 19100 is already in use on your laptop | Run `fly sprites proxy -o my-org -s nano-build 19101:19100` and connect the brain to `ws://127.0.0.1:19101`. |
+| Nanocode rejects the pairing token | Quit the brain and repeat the token read in terminal 3 after the Hand starts. Restarting the Hand with a new token invalidates the old one. |
+| The connection drops during a command | Check the files and running processes on the Sprite before retrying. The command may have completed even if the brain didn't receive its result. |
+
+## Related documentation
+
+<CardGroup cols={2}>
+  <Card title="Nanocode Remote Hands" icon="book-open" href="https://nanocode.xyz/docs/guides/remote-hands">
+    Use local and remote tools together or connect multiple Hands
+  </Card>
+  <Card title="Sprites 2 troubleshooting" icon="wrench" href="/sprites-2/troubleshooting">
+    Check flyctl access and idle behavior
+  </Card>
+</CardGroup>
