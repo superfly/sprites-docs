@@ -97,7 +97,8 @@ The pattern is `SERVICE--SPRITE--default--ORG.sprites.app`.
 
 A private URL answers only your organization:
 
-- In a browser, you're sent to sign in.
+- In a browser, you're sent to sign in. By default, only organization admins get through.
+  {/* 16 Dec: per jphenow's review of #332. from the code, browser access defaults to org admins; not tested as a non-admin. */}
 - From scripts, send an organization token:
 
   ```bash
@@ -246,9 +247,9 @@ Services start again on every wake. A request to a service that is still startin
 - **Only HTTP services can be public.** Making a TCP service public fails with `public_service_not_http`. Reach TCP services from other Sprites through the [internal network](/sprites-2/internal-network), or from your laptop with [SSH port forwarding](/sprites-2/ssh#port-forwarding).
 - **A service must exist before you make it public.** The setting stays with its name: delete `dashboard` and register it again, and it's public again. Make it private first if it shouldn't be.
 - **Deleting a Sprite closes its URLs.** A new Sprite with the same name starts private.
-- **The platform doesn't sign anyone in on a public URL.** If your app has its own login, it must check callers itself. Use cookies or your own header for that, not the `Authorization` header.
-  {/* TODO(verify): the guide says the caller's Authorization header reaches the app unchanged; the late-Oct SSH reference says the platform removes it. Wording here avoids both claims. */}
-- **Identity headers.** Requests to a service's long address carry `x-sprite-public-internet: true` plus `x-sprite-org-id`, `x-sprite-name` and `x-sprite-ref`. The Sprite's short URL sends `x-sprite-id` instead of `x-sprite-name` and leaves out `x-sprite-public-internet`. The platform sets these headers and drops any `x-sprite-*` headers a caller tries to send.
+- **The platform doesn't sign anyone in on a public URL.** If your app has its own login, it must check callers itself. The caller's `Authorization` header reaches your app, so you can use it for that. The platform removes it if it holds a Sprites or Fly.io token, or if it's sent more than once.
+  {/* 16 Dec: per jphenow's review of #332. */}
+- **Identity headers.** Requests to a service's long address carry `x-sprite-public-internet: true` plus `x-sprite-org-id`, `x-sprite-name` and `x-sprite-ref`. The Sprite's short URL sends `x-sprite-id` instead of `x-sprite-name` and leaves out `x-sprite-public-internet`. The platform sets these headers and drops any of them that a caller tries to send.
   {/* x-sprite-cluster-id is also sent; left out of the list because clusters aren't documented. */}
 
 ## Make a service public across a pool of Sprites
@@ -267,16 +268,16 @@ A grant opens only the service's long address. For `http`, use `--public` to ope
 
 The `--public` and `--public-service` switches are grants too, with IDs that start with `url-public-`. They show up in `service-grant list`, but only `sprite update` and `url_settings` change them.
 
-## Run Docker containers as services
+## Run Docker containers
 
-Install Docker and run `dockerd` as a service, so it comes back after every stop, restore and fork:
+The default image runs systemd, so installing Docker starts the daemon, and systemd starts it again after every stop, restore and fork:
 
 ```bash
 sudo apt-get update && sudo apt-get install -y docker.io
-sprite-env services create dockerd --restart always -- sudo /usr/bin/dockerd
 sudo docker run -d --restart unless-stopped --name web -p 8081:80 nginx:alpine
 ```
 
-`services create` starts the daemon right away. The example maps nginx to port 8081 because the `http` service in this example already uses 8080. Register port 8081 as a service if you want a URL for it.
+The example maps nginx to port 8081 because the `http` service in this example already uses 8080. To give it a URL, register the port as a service: `sprite-env service register web --port 8081 --protocol http`.
 
-Start containers with `--restart unless-stopped` (or `always`) so they come back with the daemon. Don't start `dockerd` from a shell, because it won't be restarted.
+Start containers with `--restart unless-stopped` (or `always`) so they come back with the daemon.
+{/* 16 Dec: per jphenow's review of #332. Don't also run dockerd as a service: a second daemon crash-loops. */}

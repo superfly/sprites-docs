@@ -57,18 +57,15 @@ curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
 
 ### Register Postgres as a TCP service on `storage`
 
-Install PostgreSQL in `storage`. Then, inside `storage`, register it:
+Install PostgreSQL in `storage`. The default image runs systemd, so installing it starts the database. Then, inside `storage`, register its port as a service:
 
 ```bash
 sprite-env service register db \
   --port 5432 \
   --protocol tcp \
-  --description 'PostgreSQL for the app' \
-  --restart always \
-  -- sudo -u postgres /usr/lib/postgresql/18/bin/postgres \
-       -D /var/lib/postgresql/18/main \
-       -c config_file=/etc/postgresql/18/main/postgresql.conf
+  --description 'PostgreSQL for the app'
 ```
+{/* 16 Dec: per jphenow's review of #332. registering a postgres command too starts a second copy that crash-loops. */}
 
 `--protocol tcp` matters. TCP services carry raw byte streams for databases, caches and queues, with full duplex, half-close and backpressure. Bulk transfers and `COPY` behave like they would on a local network.
 
@@ -196,7 +193,7 @@ curl -sS "$API/sprites/storage/service-grants" -H "$AUTH" -H "$API_VERSION"  # g
 
 ## Grant platform capabilities
 
-Besides your own services, a grant can authorize built-in lifecycle capabilities: `sprite.sprite.exec`, `.start`, `.stop`, `.create`, `.checkpoint`, `.restore`, `.fork` and `.destroy`. Use the capability as the service name.
+Besides your own services, a grant can authorize built-in lifecycle capabilities: `sprite.exec`, `sprite.start`, `sprite.stop`, `sprite.create`, `sprite.checkpoint`, `sprite.restore`, `sprite.fork` and `sprite.destroy`. Use the capability as the service name.
 
 Grant these only when the source Sprite needs that operation.
 

@@ -78,20 +78,16 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
 
     <CodeGroup>
     ```bash SSH
-    ssh my-org@sprites.dev sprite create worker ubuntu:24.04 --max-cpus 2 --max-ram-gb 4
+    ssh my-org@sprites.dev sprite create worker --max-cpus 2 --max-ram-gb 4
     ```
 
     ```bash HTTP API
     curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
-      -d '{"name":"worker","config":{"image_url":"ubuntu:24.04","max_cpus":2,"max_ram_gb":4}}'
+      -d '{"name":"worker","config":{"max_cpus":2,"max_ram_gb":4}}'
     ```
     </CodeGroup>
 
-    {/* 15 Dec: tested on a Sprites 2 org. config.image_url created an ubuntu:24.04 Sprite over HTTP, same as SSH. */}
-
-    <Note>
-    The first time you use a new image, pulling it can take minutes. To create Sprites from it quickly, prepare a Sprite once and [fork it](/sprites-2/forking).
-    </Note>
+    {/* 16 Dec: image example removed per jphenow's review of #332: images other than the default need the custom images feature, or the create returns 403. Add it back with a link when the Custom images guide ships. config.image_url itself works (tested 15 Dec). */}
 
     To create a Sprite that's ready to go but not running yet:
 
@@ -191,7 +187,7 @@ curl -sS -X POST "$API/sprites/api/start" -H "$AUTH" -H "$API_VERSION"
 ```
 </CodeGroup>
 
-A stop streams the current `sprite` record, then `sprite_status`, then `sprite_stopped`. In `sprite_stopped`, `status` is `warm_stopped` or `stopped`, and `mode` is `warm` or `cold`. A start streams one or more `sprite_status` events, then `sprite_resumed` (from warm) or `vm` (from cold).
+A stop streams `sprite_status`, then `sprite_stopped`. In `sprite_stopped`, `status` is `warm_stopped` or `stopped`, and `mode` is `warm` or `cold`. A start streams one or more `sprite_status` events, then `sprite_resumed` (from warm or suspended) or `vm` (from cold).
 
 When a Sprite stops, each [service](/sprites-2/service-urls) gets its stop signal (SIGTERM by default) and up to 10 seconds to exit cleanly. You can raise that to 20 seconds. Other processes get SIGTERM and are killed once the services are done.
 
@@ -229,11 +225,12 @@ Each lease replaces the previous one, so renew it before it ends if you need lon
 
 ## Services and wake-up
 
-Registered services start again every time the Sprite wakes. If a request arrives while a service is still starting, it waits up to 60 seconds for the service to listen on its port. If the service never comes up, HTTP callers get `503 service_start_timeout` with a `Retry-After` header. To check whether a service is ready, run this inside the Sprite:
+Registered services start again every time the Sprite wakes. If a request arrives while a service is still starting, it waits up to 60 seconds for the service to listen on its port. If the service never comes up, HTTP callers get `503 service_start_timeout` with a `Retry-After` header. To check whether a service is ready, run this from your machine and look for `runtime.ready: true`:
 
 ```bash
-sprite-env service status http      # look for runtime.ready: true
+ssh my-org@sprites.dev sprite service status api http
 ```
+{/* 16 Dec: per jphenow's review of #332. sprite-env service status inside the Sprite doesn't show runtime.ready. */}
 
 ## Good to know
 
