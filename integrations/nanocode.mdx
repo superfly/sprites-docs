@@ -3,15 +3,15 @@ title: Nanocode
 description: "Run a Nanocode Hand on a Sprite. Keep your model credentials and session on your laptop while the Sprite runs commands and keeps your checkout between sessions."
 ---
 
-<Warning>
-This guide uses [Sprites 2](/sprites-2/overview). See [Get access](/sprites-2/overview#get-access).
-</Warning>
-
 [Nanocode](https://nanocode.xyz/) calls the process that talks to the model and saves your session the **brain**. A **Hand** runs tools for the brain. You can keep the brain on your laptop and use a Sprite as a Linux build machine, with your checkout, installed tools and build cache ready the next time you connect.
 
 ## How it works
 
 The Hand listens on the Sprite's loopback interface. `fly sprites proxy` forwards a port on your laptop to that listener. The brain connects over WebSocket and authenticates with a shared token. You don't need a public URL or a model API key on the Sprite.
+
+<Info>
+We tested the Hand connection on [Sprites 2](/sprites-2/overview), where `fly sprites proxy` uses Bash to forward traffic. The default Sprite image includes Bash. If you use a custom image, make sure it includes Bash too.
+</Info>
 
 The Hand works on files in the Sprite. Connecting doesn't copy your laptop's checkout or sync changes back. Use Git to move changes between the two machines.
 
@@ -100,7 +100,7 @@ exit
 
 An open console keeps the Sprite awake. Once you close it and nothing else is using the Sprite, it can sleep. To reconnect, open the console again, run `cd ~/work` and repeat the steps starting with **Start the Hand**. The files and installed tools stay on the Sprite.
 
-If you no longer need the Sprite, save any work you want to keep, then delete it and its files from your laptop:
+If you no longer need the Sprite, save any work you want to keep, then delete the Sprite:
 
 ```bash
 fly sprites destroy -o my-org nano-build
