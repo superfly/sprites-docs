@@ -4,7 +4,7 @@ sidebarTitle: "Egress policies"
 description: "Allow and deny outbound connections for each Sprite, enforced on the host, up to blocking all outbound traffic."
 ---
 
-{/* Ported from s2docs content/features/network-egress-policy.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+{/* Ported from s2docs content/features/network-egress-policy.md (Kate, 29 Oct). Re-tested 16 Dec on a Sprites 2 org: restarts, presets, wildcards, path, method and address rules, deny-all, CA variables, read-only from inside. */}
 
 A network policy controls where a Sprite can connect to on the internet. You write a list of allow and deny rules, and the host enforces them outside the Sprite, so nothing running inside can bypass them. This makes policies useful for AI agents and untrusted code.
 
@@ -66,7 +66,8 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
    ssh my-org@sprites.dev "sprite exec dev 'curl -sS https://example.org/ || echo blocked'"
    ```
 
-   A denied HTTP or HTTPS request gets `403` with an `x-sprite-egress-error: policy_denied` header.
+   A domain the policy doesn't allow doesn't resolve, so `curl` fails with `Could not resolve host`. A request to an allowed domain that a [method or path rule](#method-and-path-rules) denies gets `403` with an `x-sprite-egress-error: policy_denied` header.
+   {/* 16 Dec: tested on a Sprites 2 org. example.org (not allowed) gave curl (6) and no getent answer; a path deny on www.googleapis.com gave HTTP/2 403 with x-sprite-egress-error: policy_denied. */}
 
 To remove the policy and go back to unrestricted access:
 
@@ -151,6 +152,7 @@ Only DNS (port 53), HTTP (80) and HTTPS (443) go through the policy proxy. Every
 ```
 
 `address` takes a public IPv4 address, a CIDR or a DNS name. `protocol` is `tcp` or `udp` with a `port` (not 53), or `icmp` without one.
+{/* 16 Dec: tested on a Sprites 2 org. Without a rule, TCP to 1.1.1.1:853 and ping were blocked; a tcp rule opened 853 and an icmp rule allowed ping. udp port 53 returns 400 invalid_policy_port over HTTP but internal_error over SSH network-policy set. */}
 
 <Warning>
 Address rule traffic goes out uninspected, bypassing domain and path rules, even on ports 80 and 443. A name on a shared CDN or cloud load balancer opens that address, and every service behind it, on that protocol and port.
@@ -161,7 +163,8 @@ Address rule traffic goes out uninspected, bypassing domain and path rules, even
 When a Sprite has rules, its HTTPS traffic is decrypted and re-signed with a certificate authority (CA) unique to that Sprite. This is how domain and path rules work for HTTPS. Sprites sets these environment variables for commands, services and shells:
 
 - `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO`, `PIP_CERT`, `AWS_CA_BUNDLE` and `CARGO_HTTP_CAINFO` point to `/.fly/run/egress/ca-bundle.pem`: the system CAs plus the Sprite's.
-- `NODE_EXTRA_CA_CERTS` points to `/.fly/run/egress/egress-ca.pem`: the Sprite's CA only.
+- `NODE_EXTRA_CA_CERTS` points to `/.fly/run/egress/extra-ca.pem`.
+{/* 16 Dec: tested on a Sprites 2 org. NODE_EXTRA_CA_CERTS was /.fly/run/egress/extra-ca.pem, not egress-ca.pem as the SSH docs (lib/sprites/ssh/docs.ex) say. The directory also holds egress-ca.pem, system-ca-bundle.pem, system-certs and truststore.p12. */}
 
 Most tools work without changes. Clients with their own trust store, such as a Java keystore or NSS, need `egress-ca.pem` imported. A cold start or host move brings a new CA. The files and variables follow it, but anything you imported by hand must be imported again.
 

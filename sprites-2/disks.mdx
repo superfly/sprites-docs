@@ -4,7 +4,7 @@ sidebarTitle: "Disks"
 description: "Keep state on a durable disk that checkpoints and forks, or use an ephemeral disk that resets on every cold start."
 ---
 
-{/* Ported from s2docs content/features/durable-and-ephemeral-disks.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+{/* Ported from s2docs content/features/durable-and-ephemeral-disks.md (Kate, 29 Oct). Examples re-tested 16 Dec on a Sprites 2 org; the speed figure was not re-measured. */}
 
 Every Sprite has one root disk, and you choose its kind when you create the Sprite. Use a durable disk where state matters, and an ephemeral disk for scratch space. You can also prepare state on a durable Sprite and fork it into an ephemeral Sprite that resets to that prepared state every time.
 
@@ -36,6 +36,13 @@ You can set a size, up to 1,024 GB and no smaller than the image:
 curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name":"api","config":{"max_disk_gb":200}}'
 ```
+
+To grow the disk later, set a larger size. The new size applies at the next cold start. A disk can't shrink: a smaller size fails with `disk_size_cannot_shrink`.
+
+```bash
+ssh my-org@sprites.dev sprite update api --max-disk-gb 300
+```
+{/* 16 Dec: tested on a Sprites 2 org. max_disk_gb 100 -> 150 returned 200; df showed 99G until a cold stop and start, then 148G. 150 -> 120 returned 400 disk_size_cannot_shrink (Sprites.Sprite.validate_disk_update). */}
 
 Everything you write is kept across warm stops, cold stops, idle sleep and moves between hosts, and you can [checkpoint and fork](/sprites-2/forking) it.
 
@@ -126,19 +133,13 @@ Do the expensive setup once on a durable Sprite, then fork it into ephemeral Spr
 
 The fork's disk is the source's size, so the source's `max_disk_gb` must be 100 or less. A larger source fails with `invalid_config`. The default durable disk is 100 GB, so a default Sprite qualifies.
 
-### Pinned checkpoints
-
-While an ephemeral fork exists, its checkpoint is pinned:
-
-- Retention keeps it.
-- Deleting it fails with `checkpoint_pinned` (HTTP 409).
-- It outlives the deletion of the Sprite it came from.
-
-Deleting the ephemeral fork releases the checkpoint.
+An ephemeral fork keeps the state it was forked from for as long as the fork exists. Deleting the checkpoint, or the Sprite it came from, doesn't change what the fork rebuilds from.
+{/* 16 Dec: tested on a Sprites 2 org. deleting the checkpoint behind an ephemeral fork returned 204 (not 409 checkpoint_pinned as Kate found in Oct), and after deleting the source Sprite too, a cold start of the fork still came back with the prepared files. The fork response carries a "pin" of kind "marker". */}
 
 ## Limits and rules
 
-- The disk kind and size are fixed at creation. Changing them fails with `ephemeral_disk_immutable` or `disk_size_immutable`.
+- The disk kind is fixed at creation. Changing it fails with `ephemeral_disk_immutable`.
+- The disk size can grow but not shrink. An ephemeral disk stays at most 100 GB.
 - A Sprite with an ephemeral disk can't be checkpointed, restored or forked. These requests fail with `ephemeral_disk` (HTTP 409), and its checkpoint list is empty.
 
 {/* Dropped from the source: "An SBD-runtime Sprite can't be the source of an ephemeral fork." SBD is a provider runtime that isn't documented for the beta. Restore if it becomes user-facing. */}
