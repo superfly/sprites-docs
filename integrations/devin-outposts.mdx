@@ -66,7 +66,15 @@ You need:
     Run exactly one Machine. A second one would claim sessions under the same identity.
   </Step>
   <Step title="Start a session">
-    Start a session in Devin Cloud and pick your outpost under **Configuration → Virtual environment**, or start one in Slack with `!outpost my-outpost`. Ask Devin to run `hostname`: it prints `outpost-<session id>`.
+    Start a session in Devin Cloud and pick your outpost under **Configuration → Virtual environment**, or start one in Slack with `!outpost my-outpost`. Ask Devin to run these commands in the outpost:
+
+    ```bash
+    hostname
+    uname -m
+    id -un
+    ```
+
+    With the default setup, expect a Sprite name starting with `outpost-`, then `x86_64` and `sprite`. If you set `SPRITE_PREFIX`, the name starts with that prefix instead.
   </Step>
 </Steps>
 

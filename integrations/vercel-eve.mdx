@@ -64,7 +64,15 @@ Run these commands from the directory that contains the agent's `package.json` a
   <Step title="Build and run">
     For local development, run `eve dev`. If your team deploys from CI, run `eve build` in the deployment job with the agent's package directory as the working directory.
 
-    Once the agent is running, start a session and ask it to run `id -un`: it prints `sprite`.
+    Once the agent is running, start a session. Ask the agent to run these commands in its sandbox:
+
+    ```bash
+    hostname
+    uname -m
+    id -un
+    ```
+
+    With the default setup, expect a Sprite name starting with `eve-`, then `x86_64` and `sprite`. If you set `namespace`, the name starts with that namespace followed by a hyphen instead.
   </Step>
 </Steps>
 

@@ -53,7 +53,15 @@ You don't need Docker, the Amp CLI, or any tokens copied by hand.
     Wait for **Dispatcher connected to Amp.** Setup prints your Fly.io app and the provider name. You can close the terminal.
   </Step>
   <Step title="Start a thread">
-    Start a thread in Amp on the new provider and ask it to run `uname -m` and `id -un`. A working Orb returns `x86_64` and `user`.
+    Start a thread on the new provider. Ask Amp to run these commands in the Orb:
+
+    ```bash
+    hostname
+    uname -m
+    id -un
+    ```
+
+    With the default setup, expect a Sprite name starting with `amp-`, then `x86_64` and `user`. The provider creates the `user` account for Amp.
   </Step>
 </Steps>
 
