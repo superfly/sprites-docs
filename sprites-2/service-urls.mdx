@@ -97,8 +97,13 @@ The pattern is `SERVICE--SPRITE--default--ORG.sprites.app`.
 
 A private URL answers only your organization:
 
-- In a browser, you're sent to sign in. By default, only organization admins get through.
-  {/* 16 Dec: per jphenow's review of #332. from the code, browser access defaults to org admins; not tested as a non-admin. */}
+- In a browser, you're sent to sign in. By default, only organization admins get through. To let every member of the organization in, set `private_access` to `org_users`:
+
+  ```bash
+  curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+    -d '{"url_settings":{"auth":"sprite","private_access":"org_users"}}'
+  ```
+  {/* 16 Dec: jphenow's review of #332, confirmed in Sprites.SpriteUrlAuthorization (private_access defaults to "admins"; "org_users" allows any member) and url_settings.private_access in the 2026-12-01 OpenAPI. No SSH flag found. Not tested as a non-admin. */}
 - From scripts, send an organization token:
 
   ```bash
