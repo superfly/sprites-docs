@@ -5,6 +5,7 @@ description: "Let Sprites reach each other's services only through grants you cr
 ---
 
 {/* Ported from s2docs content/features/internal-network.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+{/* 17 Dec (jphenow): every flyctl example on this page run with fly v0.5.37 on a Sprites 2 org. fly sprites grants are org grants (no --scope flag). fly sprites info showed the grant under "May call" on the source and "May be called by" on the target, and services with their internal addresses. */}
 
 By default, Sprites can't reach each other. To let one Sprite use a service on another, you create a service grant: a permission that says "Sprites with these labels may use this named service on Sprites with those labels."
 
@@ -37,11 +38,16 @@ This example uses two Sprites:
 - `storage` runs PostgreSQL as a TCP service named `db`. It has the label `storage`.
 - `app` is the application that needs the database. It has the label `api`.
 
-The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+The flyctl examples need [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later. The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
 
 ### Create the two Sprites
 
 <CodeGroup>
+```bash flyctl
+fly sprites create -o my-org storage --label storage --skip-console
+fly sprites create -o my-org app --label api --skip-console
+```
+
 ```bash SSH
 ssh my-org@sprites.dev sprite create storage --label storage
 ssh my-org@sprites.dev sprite create app --label api
@@ -75,6 +81,14 @@ From your machine:
 
 {/* 15 Dec: tested, description is stored and returned on POST /v1/service-grants. */}
 <CodeGroup>
+```bash flyctl
+fly sprites grants create -o my-org api-to-db \
+  --service db \
+  --source-label api \
+  --target-label storage \
+  --description 'API Sprites use the storage PostgreSQL database'
+```
+
 ```bash SSH
 ssh my-org@sprites.dev "service-grant create api-to-db \
   --scope org \
@@ -117,6 +131,10 @@ When `storage` wakes from cold, the database needs a moment to start, and the fi
 ### Confirm what `app` can see
 
 <CodeGroup>
+```bash flyctl
+fly sprites info -o my-org app
+```
+
 ```bash SSH
 ssh my-org@sprites.dev sprite discover app
 ```
@@ -126,7 +144,7 @@ curl -sS "$API/sprites/app/discovery" -H "$AUTH" -H "$API_VERSION"
 ```
 </CodeGroup>
 
-Or inside the Sprite:
+flyctl lists the granted services under "May call". Or inside the Sprite:
 
 ```bash
 sprite-env discover
@@ -140,6 +158,14 @@ Let every Sprite labeled `worker` call the `api` HTTP service on every Sprite la
 
 {/* 15 Dec: tested, description is stored and returned on POST /v1/service-grants. */}
 <CodeGroup>
+```bash flyctl
+fly sprites grants create -o my-org workers-to-api \
+  --service api \
+  --source-label worker \
+  --target-label backend \
+  --description 'Workers may call the backend API service'
+```
+
 ```bash SSH
 ssh my-org@sprites.dev "service-grant create workers-to-api \
   --scope org \
@@ -165,16 +191,32 @@ curl http://api--backend-1.sprite.internal/
 
 ## Manage labels
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites labels add -o my-org worker job-1 job-2
+fly sprites labels add -o my-org backend backend-1
+```
+
+```bash SSH
 ssh my-org@sprites.dev sprite label add worker job-1 job-2
 ssh my-org@sprites.dev sprite update backend-1 --add-label backend
 ```
+</CodeGroup>
 
 `sprite label add` adds one label to each Sprite you name. `--add-label` and `--remove-label` change one label and keep the others. `--label` replaces all of a Sprite's labels.
+
+With flyctl, `fly sprites labels add` and `fly sprites labels remove` change one label on each Sprite you name and keep the others. To replace all of a Sprite's labels, run `fly sprites config update` with `--clear-labels` and a `--label` for each label the Sprite should have.
 
 ## Manage grants
 
 <CodeGroup>
+```bash flyctl
+fly sprites grants list -o my-org
+fly sprites grants get -o my-org api-to-db --service db
+fly sprites grants delete -o my-org api-to-db --service db
+fly sprites info -o my-org storage   # grants that match a Sprite
+```
+
 ```bash SSH
 ssh my-org@sprites.dev service-grant list --scope org
 ssh my-org@sprites.dev service-grant get db api-to-db --scope org
@@ -189,7 +231,7 @@ curl -sS "$API/sprites/storage/service-grants" -H "$AUTH" -H "$API_VERSION"  # g
 ```
 </CodeGroup>
 
-`get`, `update` and `delete` take the service name and the grant ID together.
+`get`, `update` and `delete` take the service name and the grant ID together. flyctl needs `--service` only when grants for several services share the ID, and `delete` asks for confirmation unless you pass `--yes`.
 
 ## Grant platform capabilities
 

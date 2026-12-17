@@ -5,6 +5,7 @@ description: "Turn off auto-sleep so a Sprite keeps running until you stop it, f
 ---
 
 {/* Ported from s2docs content/features/always-on-compute.md (Kate, 29 Oct). 15 Dec: create with auto-idle off (SSH and HTTP), keep-awake, the 10 s and 24 h idle timeout bounds, leases and stop all tested on a Sprites 2 org. service register syntax matches sprites-api ssh docs MANAGED SERVICES. */}
+{/* 17 Dec (jphenow): every flyctl example on this page run with fly v0.5.37 on a Sprites 2 org. fly sprites keep-awake needs --for or --release, so it can't show a lease; fly sprites config shows auto-idle and idle-timeout instead. */}
 
 Normally a Sprite [goes to sleep when it's idle](/sprites-2/sleep-and-wake). For continuous workloads, such as a queue consumer, a long-running agent or a bot that holds a connection open, you can turn that off. An always-on Sprite keeps running until you stop it.
 
@@ -24,11 +25,15 @@ An always-on Sprite is running, and billed as running, the whole time. Use it on
 
 ## Create an always-on Sprite
 
-The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+The flyctl examples need [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later. The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
 
 <Steps>
   <Step title="Create it with auto-idle off">
     <CodeGroup>
+    ```bash flyctl
+    fly sprites create -o my-org agent --no-auto-idle --skip-console
+    ```
+
     ```bash SSH
     ssh my-org@sprites.dev sprite create agent --no-auto-idle
     ```
@@ -51,6 +56,10 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
 
   <Step title="Check the idle policy">
     <CodeGroup>
+    ```bash flyctl
+    fly sprites config -o my-org agent
+    ```
+
     ```bash SSH
     ssh my-org@sprites.dev sprite keep-awake agent
     ```
@@ -60,11 +69,15 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
     ```
     </CodeGroup>
 
-    The response includes `auto_idle` and `idle_timeout_ms`.
+    The response includes `auto_idle` and `idle_timeout_ms`. flyctl shows them as `auto-idle` and `idle-timeout`.
   </Step>
 
   <Step title="Stop it when you're done">
     <CodeGroup>
+    ```bash flyctl
+    fly sprites stop -o my-org agent
+    ```
+
     ```bash SSH
     ssh my-org@sprites.dev sprite stop agent
     ```
@@ -79,6 +92,10 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
 ## Make an existing Sprite always on
 
 <CodeGroup>
+```bash flyctl
+fly sprites config update -o my-org api --no-auto-idle
+```
+
 ```bash SSH
 ssh my-org@sprites.dev sprite update api --no-auto-idle
 ```
@@ -91,9 +108,15 @@ curl -sS -X PUT "$API/sprites/api" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
 
 To turn auto-sleep back on:
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites config update -o my-org api --auto-idle
+```
+
+```bash SSH
 ssh my-org@sprites.dev sprite update api --auto-idle
 ```
+</CodeGroup>
 
 The change takes effect right away. You don't need to restart the Sprite.
 {/* 15 Dec: tested both directions on running Sprites, no cold start needed. The earlier warning came from Kate's Oct source. The Sprites team confirmed changes apply right away. */}
@@ -102,17 +125,29 @@ The change takes effect right away. You don't need to restart the Sprite.
 
 If you want a Sprite to stay up longer between bursts of activity, raise its idle timeout instead. It can be from 10 seconds to 24 hours:
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites config update -o my-org api --idle-timeout 1h
+```
+
+```bash SSH
 ssh my-org@sprites.dev sprite update api --idle-timeout-ms 3600000   # 1 hour
 ```
+</CodeGroup>
 
 ## Keep a Sprite awake for a while
 
 A keep-awake lease holds a Sprite awake for up to an hour, and wakes it if it's stopped. Renew it to keep going:
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites keep-awake -o my-org api --for 1h
+```
+
+```bash SSH
 ssh my-org@sprites.dev sprite keep-awake api --for 1h
 ```
+</CodeGroup>
 
 Inside the Sprite:
 

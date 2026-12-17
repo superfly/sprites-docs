@@ -5,6 +5,7 @@ description: "Use shells, SCP, SFTP, rsync, port forwarding and git push with a 
 ---
 
 {/* Ported from s2docs content/features/ssh-access.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+{/* 17 Dec (jphenow): every flyctl example on this page run with fly v0.5.37 on a Sprites 2 org (revoke only with a made-up fingerprint, which got not_found). proxy 18080:3000 served a 200 from a service on port 3000. exec --timeout 2s on sleep 10 exited 124; test -f on a missing file exited 1. */}
 
 Every Sprite accepts SSH connections. Anything that works over SSH works with a Sprite: interactive shells, `scp`, `sftp`, `rsync`, port forwarding and `git push`. You don't need a special client.
 
@@ -37,9 +38,15 @@ Then `ssh dev`, `scp file dev:/tmp/` and `git remote add sprites dev:/home/sprit
 
 Make sure the Sprite exists:
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites create -o my-org dev --skip-console
+```
+
+```bash SSH
 ssh my-org@sprites.dev sprite create dev
 ```
+</CodeGroup>
 
 Connect:
 
@@ -86,19 +93,26 @@ rsync -avz ./site/ dev--default--my-org@sprites.dev:/home/sprite/site/
 
 ### Without SSH
 
-If you're working from a program, the HTTP API can write a file. The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+flyctl and the HTTP API can write a file too. The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites file push -o my-org -s dev ./app.tar /tmp/app.tar
+```
+
+```bash HTTP API
 curl -sS -X PUT "$API/sprites/dev/fs/write?path=/tmp/app.tar" -H "$AUTH" -H "$API_VERSION" \
   -H "Content-Type: application/octet-stream" --data-binary @app.tar
 ```
+</CodeGroup>
 
 <Note>
-The limit is 16 MiB per file. Use `scp` or `rsync` for anything larger.
+The limit is 16 MiB per file. Use `scp` or `rsync` for anything larger. Files written this way belong to root.
+{/* Root ownership: drop once s2_host#408 deploys, as in troubleshooting.mdx. */}
 {/* 15 Dec: a 6 MB fs/write returned 200. The beta source said writes over about 4 MiB hit 429 rate_limited; not reproduced. */}
 </Note>
 
-There's no read endpoint. Use `scp`, `sftp`, or exec with `cat` or `base64` to get files out.
+The HTTP API has no read endpoint. Use `scp`, `sftp`, `fly sprites file pull`, or exec with `cat` or `base64` to get files out.
 
 ## Deploy with git push
 
@@ -137,14 +151,20 @@ git remote add sprites dev--default--my-org@sprites.dev:/home/sprite/app.git
 
 Reach a service running inside the Sprite as if it were on your laptop. This forwards your local port 8080 to port 3000 inside `dev`:
 
-```bash
-ssh -N -L 8080:127.0.0.1:3000 dev--default--my-org@sprites.dev
+<CodeGroup>
+```bash flyctl
+fly sprites proxy -o my-org -s dev 8080:3000
 ```
 
-Now open `http://localhost:8080`. This uses your SSH key, so there's no API token involved.
+```bash SSH
+ssh -N -L 8080:127.0.0.1:3000 dev--default--my-org@sprites.dev
+```
+</CodeGroup>
+
+Now open `http://localhost:8080`. The SSH command uses your SSH key, so there's no API token involved. `fly sprites proxy` uses your Fly.io login, and the Sprite's image needs `bash`.
 
 <Note>
-The target must be exactly `127.0.0.1`. `localhost`, other addresses and remote (`-R`) forwarding are refused.
+Over SSH, the target must be exactly `127.0.0.1`. `localhost`, other addresses and remote (`-R`) forwarding are refused.
 </Note>
 
 ## Run commands from scripts
@@ -175,18 +195,39 @@ ssh my-org@sprites.dev sprite exec dev 'cd /home/sprite && ls -la'
 
 As a rule of thumb, use `sprite exec` for bounded automation, and direct SSH for interactive shells, file transfer and Git.
 
+From a machine with flyctl, `fly sprites exec` runs commands too. It takes the program and its arguments, so wrap shell syntax in `sh -lc`. It prints the command's own output rather than NDJSON, exits with the command's exit status, and has no time limit unless you pass `--timeout`:
+
+```bash
+fly sprites exec -o my-org -s dev -- sh -lc 'cd /home/sprite && ls -la'
+fly sprites exec -o my-org -s dev --timeout 5m -- npm test
+```
+
 ## Manage SSH keys
 
 List and revoke the SSH keys registered with your organization:
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites ssh-keys list -o my-org
+fly sprites ssh-keys revoke -o my-org FINGERPRINT
+```
+
+```bash SSH
 ssh my-org@sprites.dev ssh-key list
 ssh my-org@sprites.dev ssh-key revoke FINGERPRINT
 ```
+</CodeGroup>
 
 ## View logs
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites logs -o my-org dev --no-tail          # recent lines, then exit
+fly sprites logs -o my-org dev --service web      # follow one service
+```
+
+```bash SSH
 ssh my-org@sprites.dev logs dev --no-follow       # everything so far
 ssh my-org@sprites.dev logs dev --service web     # follow one service
 ```
+</CodeGroup>

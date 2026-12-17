@@ -5,6 +5,7 @@ description: "Build an environment once, checkpoint it, and fork it into as many
 ---
 
 {/* Ported from s2docs content/features/forking-and-templates.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+{/* 17 Dec (jphenow): every flyctl example on this page run with fly v0.5.37 on a Sprites 2 org. checkpoint create takes no ID (it names them v1, v2, ...), so the flyctl restore uses the printed ID; restore asks for confirmation unless --yes. A fourth fork in about 10 s got "Rate limited. Try again in 3s." flyctl exec has no default time limit, so the setup example has no timeout. */}
 
 A checkpoint saves a Sprite's filesystem and its services at a moment in time. From a checkpoint you can:
 
@@ -39,22 +40,35 @@ A checkpoint captures the filesystem, not memory. Running processes aren't froze
 
 ## Build and use a template
 
-The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+The flyctl examples need [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later. The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
 
 ### Create the template Sprite
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites create -o my-org template --skip-console
+```
+
+```bash SSH
 ssh my-org@sprites.dev sprite create template
 ```
+</CodeGroup>
 
 ### Set it up
 
 Do whatever every workload needs. For example:
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites exec -o my-org -s template -- sh -lc \
+  'git clone https://github.com/acme/agent.git /home/sprite/agent && cd /home/sprite/agent && npm ci'
+```
+
+```bash SSH
 ssh my-org@sprites.dev sprite exec template --timeout-ms 600000 \
   'git clone https://github.com/acme/agent.git /home/sprite/agent && cd /home/sprite/agent && npm ci'
 ```
+</CodeGroup>
 
 Register any services the workloads should run. Inside the Sprite:
 
@@ -66,6 +80,10 @@ sprite-env service register http --port 8080 --restart always \
 ### Checkpoint it
 
 <CodeGroup>
+```bash flyctl
+fly sprites checkpoint create -o my-org -s template --comment "agent deps installed"
+```
+
 ```bash SSH
 ssh my-org@sprites.dev checkpoint template v1
 ```
@@ -76,11 +94,15 @@ curl -sS -X POST "$API/sprites/template/checkpoint" -H "$AUTH" -H "$API_VERSION"
 ```
 </CodeGroup>
 
-Over HTTP, if you leave out the ID, checkpoints are named `v1`, `v2` and so on. Over SSH, the ID is required. IDs can't be reused.
+Over HTTP, if you leave out the ID, checkpoints are named `v1`, `v2` and so on. flyctl always names them that way and prints the ID. Over SSH, the ID is required. IDs can't be reused.
 
 ### Fork it
 
 <CodeGroup>
+```bash flyctl
+fly sprites fork -o my-org template --checkpoint v1 --name job-001
+```
+
 ```bash SSH
 ssh my-org@sprites.dev fork template v1 job-001
 ```
@@ -91,21 +113,31 @@ curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$API_VERSION" -H "$
 ```
 </CodeGroup>
 
-`job-001` is a full, independent Sprite with its own copy of the filesystem, the checkpoint's services, and the template's current config and labels. A new fork starts out stopped and wakes on first use. The stream ends with a `fork` event containing the new Sprite. If you don't give a name, the fork is called `template-fork-RANDOM`.
+`job-001` is a full, independent Sprite with its own copy of the filesystem, the checkpoint's services, and the template's current config and labels. A new fork starts out stopped and wakes on first use. Over SSH and HTTP, the stream ends with a `fork` event containing the new Sprite. If you don't give a name, the fork is called `template-fork-RANDOM`.
 
 ### Fork many at once
 
 A loop creates a fleet:
 
-```bash
+<CodeGroup>
+```bash flyctl
 for i in $(seq -f '%03g' 1 50); do
-  curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
-    -d "{\"id\":\"v1\",\"new_sprite_name\":\"job-$i\"}" | tail -n1
+  fly sprites fork -o my-org template --checkpoint v1 --name "job-$i"
+  sleep 2
 done
 ```
 
+```bash HTTP API
+for i in $(seq -f '%03g' 1 50); do
+  curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+    -d "{\"id\":\"v1\",\"new_sprite_name\":\"job-$i\"}" | tail -n1
+  sleep 2
+done
+```
+</CodeGroup>
+
 <Tip>
-If a fork fails with `fork_source_busy` (409), retry it. For `429` rate limits, wait briefly and retry.
+If a fork fails with `fork_source_busy` (409), retry it. For `429` rate limits, wait briefly and retry. flyctl reports these as a `Rate limited` error that says how long to wait. Forks are limited to 30 a minute for each Sprite, so both loops pause between forks.
 </Tip>
 
 ### Update the template
@@ -117,6 +149,12 @@ When your dependencies change, update the template Sprite and take a new checkpo
 Checkpoint before anything risky, such as migrations, upgrades or destructive changes, and roll back if it goes wrong:
 
 <CodeGroup>
+```bash flyctl
+fly sprites checkpoint create -o my-org -s dev --comment "before upgrade"
+# ... do the risky thing ...
+fly sprites restore -o my-org -s dev v1   # the ID that checkpoint create printed
+```
+
 ```bash SSH
 ssh my-org@sprites.dev checkpoint dev before-upgrade
 # ... do the risky thing ...
@@ -146,6 +184,12 @@ Run it from a shell or a service in the Sprite. Through the HTTP exec API, it re
 ## Manage checkpoints
 
 <CodeGroup>
+```bash flyctl
+fly sprites checkpoint list -o my-org -s dev
+fly sprites checkpoint info -o my-org -s dev v1
+fly sprites checkpoint delete -o my-org -s dev v1
+```
+
 ```bash SSH
 ssh my-org@sprites.dev checkpoint list dev
 ssh my-org@sprites.dev checkpoint delete dev before-upgrade
@@ -158,11 +202,17 @@ curl -sS -X DELETE "$API/sprites/dev/checkpoints/before-upgrade" -H "$AUTH" -H "
 ```
 </CodeGroup>
 
+With flyctl, `restore` and `checkpoint delete` ask for confirmation unless you pass `--yes`.
+
 ## Disposable forks
 
 Add `--ephemeral-disk` to get a fork whose disk resets to the checkpoint on every cold start. Use it for scratch work you want to throw away and rerun from a clean state:
 
 <CodeGroup>
+```bash flyctl
+fly sprites fork -o my-org template --checkpoint v1 --name scratch --ephemeral-disk
+```
+
 ```bash SSH
 ssh my-org@sprites.dev fork template v1 scratch --ephemeral-disk
 ```

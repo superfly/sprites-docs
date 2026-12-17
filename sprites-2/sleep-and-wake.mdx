@@ -5,6 +5,7 @@ description: "Let Sprites sleep between jobs and wake when work arrives. Learn w
 ---
 
 {/* Ported from s2docs content/features/fast-creation-and-wake-up.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+{/* 17 Dec (jphenow): every flyctl example on this page run with fly v0.5.37 on a Sprites 2 org. fly sprites info showed Status warm after stop, suspended after suspend and cold after stop --cold. flyctl has no flag for warm-stop-when-idle and can't show a keep-awake lease, so those stay SSH and HTTP only. */}
 
 {/* TODO(verify): Cut all start and wake timing claims from the source, since we don't publish latency figures: "P99 time from creating a Sprite to doing useful work is 5 seconds or less" (intro and "Good to know"), "Create Sprites in seconds" (summary), the "Time to wake" column in the states table ("About a second" for warm, "A few seconds" for cold), and "Waking from warm takes about a second; from cold, a few seconds." The beta spec's stop and start descriptions also say "about a second" and "a few seconds". */}
 
@@ -14,8 +15,8 @@ You don't need to keep Sprites running in case work arrives. A Sprite goes to sl
 
 A Sprite is always in one of these states:
 
-| HTTP status | SSH status | What it means |
-|-------------|------------|---------------|
+| HTTP and flyctl status | SSH status | What it means |
+|------------------------|------------|---------------|
 | `running` | `running` | Running, and billed as running. |
 | `suspended` | `suspended` | Its processes are saved with their memory. The next start carries on where they were. |
 | `warm` | `warm_stopped` | Its processes are stopped, and it stays loaded on the host. The next start wakes it and starts its services again. |
@@ -59,11 +60,15 @@ Running services, background processes and log streams don't keep a Sprite awake
 
 ## Create, sleep and wake a Sprite
 
-The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+The flyctl examples need [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later. The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
 
 <Steps>
   <Step title="Create a Sprite">
     <CodeGroup>
+    ```bash flyctl
+    fly sprites create -o my-org api --skip-console
+    ```
+
     ```bash SSH
     ssh my-org@sprites.dev sprite create api
     ```
@@ -77,6 +82,10 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
     The command returns once the Sprite is running. You can choose its resources when you create it:
 
     <CodeGroup>
+    ```bash flyctl
+    fly sprites create -o my-org worker --max-cpus 2 --max-ram-gb 4 --skip-console
+    ```
+
     ```bash SSH
     ssh my-org@sprites.dev sprite create worker --max-cpus 2 --max-ram-gb 4
     ```
@@ -92,6 +101,10 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
     To create a Sprite that's ready to go but not running yet:
 
     <CodeGroup>
+    ```bash flyctl
+    fly sprites create -o my-org prepared --no-start --skip-console
+    ```
+
     ```bash SSH
     ssh my-org@sprites.dev sprite create prepared --no-start
     ```
@@ -107,6 +120,10 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
     Do nothing. After 30 seconds without activity, it suspends. To check:
 
     <CodeGroup>
+    ```bash flyctl
+    fly sprites info -o my-org api
+    ```
+
     ```bash SSH
     ssh my-org@sprites.dev sprite get api
     ```
@@ -116,16 +133,22 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
     ```
     </CodeGroup>
 
-    Look for `"suspended"`. A Sprite that can't be suspended, or that's set to warm-stop when idle, shows `warm_stopped` over SSH, or `warm` over HTTP. Over HTTP, read the top-level `status`: the response also has a `vm_snapshot.status`, which can say `running` while the Sprite is suspended.
+    Look for `suspended`. A Sprite that can't be suspended, or that's set to warm-stop when idle, shows `warm_stopped` over SSH, or `warm` over HTTP and in flyctl. Over HTTP, read the top-level `status`: the response also has a `vm_snapshot.status`, which can say `running` while the Sprite is suspended.
     {/* 15 Dec: HTTP top-level status was "suspended" while vm_snapshot.status was "running" (Jon's tip in #fly-sprites). An earlier test grepped the first "status" and misread the snapshot one. */}
   </Step>
 
   <Step title="Wake it by using it">
     Send it work. You don't need to start it first:
 
-    ```bash
+    <CodeGroup>
+    ```bash flyctl
+    fly sprites exec -o my-org -s api -- echo awake
+    ```
+
+    ```bash SSH
     ssh my-org@sprites.dev sprite exec api 'echo awake'
     ```
+    </CodeGroup>
 
     Requests to its URL, file writes and automations wake it the same way.
   </Step>
@@ -136,6 +159,10 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
 `idle_timeout_ms` sets how long a Sprite waits before it sleeps, from `10000` (10 seconds) to `86400000` (24 hours):
 
 <CodeGroup>
+```bash flyctl
+fly sprites config update -o my-org api --idle-timeout 5m
+```
+
 ```bash SSH
 ssh my-org@sprites.dev sprite update api --idle-timeout-ms 300000
 ```
@@ -156,6 +183,20 @@ To stop a Sprite from sleeping at all, see [Keep a Sprite always on](/sprites-2/
 You can stop a Sprite yourself, for example when you know a job has finished.
 
 <CodeGroup>
+```bash flyctl
+# Warm stop: keeps the runtime, so the next start is quicker.
+fly sprites stop -o my-org api
+
+# Cold stop: releases the runtime but keeps the filesystem.
+fly sprites stop -o my-org api --cold
+
+# Stop now, and start again automatically in 60 seconds.
+fly sprites stop -o my-org api --wake-after 60s
+
+# Start explicitly.
+fly sprites start -o my-org api
+```
+
 ```bash SSH
 # Warm stop: keeps the runtime, so the next start is quicker.
 ssh my-org@sprites.dev sprite stop api
@@ -187,7 +228,7 @@ curl -sS -X POST "$API/sprites/api/start" -H "$AUTH" -H "$API_VERSION"
 ```
 </CodeGroup>
 
-A stop streams `sprite_status`, then `sprite_stopped`. In `sprite_stopped`, `status` is `warm_stopped` or `stopped`, and `mode` is `warm` or `cold`. A start streams one or more `sprite_status` events, then `sprite_resumed` (from warm or suspended) or `vm` (from cold).
+Over SSH and HTTP, a stop streams `sprite_status`, then `sprite_stopped`. In `sprite_stopped`, `status` is `warm_stopped` or `stopped`, and `mode` is `warm` or `cold`. A start streams one or more `sprite_status` events, then `sprite_resumed` (from warm or suspended) or `vm` (from cold).
 
 When a Sprite stops, each [service](/sprites-2/service-urls) gets its stop signal (SIGTERM by default) and up to 10 seconds to exit cleanly. You can raise that to 20 seconds. Other processes get SIGTERM and are killed once the services are done.
 
@@ -196,6 +237,11 @@ When a Sprite stops, each [service](/sprites-2/service-urls) gets its stop signa
 To keep a Sprite up for a while without a connection open, take out a keep-awake lease. It holds the Sprite awake, and wakes it if it's stopped, for up to one hour:
 
 <CodeGroup>
+```bash flyctl
+fly sprites keep-awake -o my-org api --for 1h    # take a lease
+fly sprites keep-awake -o my-org api --release   # end it early
+```
+
 ```bash SSH
 ssh my-org@sprites.dev sprite keep-awake api --for 1h   # take a lease
 ssh my-org@sprites.dev sprite keep-awake api            # check it
@@ -225,11 +271,17 @@ Each lease replaces the previous one, so renew it before it ends if you need lon
 
 ## Services and wake-up
 
-Registered services start again every time the Sprite wakes. If a request arrives while a service is still starting, it waits up to 60 seconds for the service to listen on its port. If the service never comes up, HTTP callers get `503 service_start_timeout` with a `Retry-After` header. To check whether a service is ready, run this from your machine and look for `runtime.ready: true`:
+Registered services start again every time the Sprite wakes. If a request arrives while a service is still starting, it waits up to 60 seconds for the service to listen on its port. If the service never comes up, HTTP callers get `503 service_start_timeout` with a `Retry-After` header. To check whether a service is ready, run this from your machine and look for `runtime.ready: true`, or `Ready: true` in flyctl:
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites services status -o my-org api http
+```
+
+```bash SSH
 ssh my-org@sprites.dev sprite service status api http
 ```
+</CodeGroup>
 {/* 16 Dec: per jphenow's review of #332. sprite-env service status inside the Sprite doesn't show runtime.ready. */}
 
 ## Good to know
