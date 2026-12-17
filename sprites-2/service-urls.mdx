@@ -1,0 +1,290 @@
+---
+title: Per-service URLs
+sidebarTitle: "Service URLs"
+description: "Give each named service in a Sprite its own public or private URL. Sprites handles the port mapping, so you don't need a reverse proxy."
+---
+
+{/* Ported from s2docs content/features/per-service-urls.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+
+Inside a Sprite you register services: long-running processes such as a web app, an admin dashboard, an API or a database. Every HTTP service gets its own URL, and Sprites routes traffic to the right port for you.
+
+- **No reverse proxy.** You don't run nginx or Caddy to map hostnames to ports.
+- **Access control for each service.** Each URL is private until you make it public, and you choose for each service separately.
+- **Internal only, if you like.** A service doesn't have to be exposed at all. Other Sprites can reach it over the [internal network](/sprites-2/internal-network) with a service grant.
+- **Supervised.** Services restart according to their policy and start again whenever the Sprite wakes.
+
+## Example: an app and a private dashboard
+
+This example uses a Sprite named `dev` with two services:
+
+- `http`: the main app, on port 8080. It will be public.
+- `dashboard`: an admin dashboard on port 3000. It will stay private.
+
+The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+
+### Register the services
+
+Inside `dev` (through `ssh dev--default--my-org@sprites.dev`):
+
+```bash
+sprite-env service register http --port 8080 --protocol http -- npm start
+
+sprite-env service register dashboard --port 3000 --protocol http \
+  -- npm run dashboard
+```
+
+Everything after `--` is the command to run. Your app must listen on the port you declare, on `0.0.0.0`.
+
+You can do the same from outside the Sprite:
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite service register dev dashboard \
+  --port 3000 --protocol http --restart always -- npm run dashboard
+```
+
+```bash HTTP API
+curl -sS -X PUT "$API/sprites/dev/services/dashboard" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{
+    "endpoint": {"port": 3000, "protocol": "http"},
+    "restart": "always",
+    "process": {"argv": ["npm", "run", "dashboard"]}}'
+```
+</CodeGroup>
+
+### Check they're running
+
+Inside the Sprite:
+
+```bash
+sprite-env service list
+sprite-env service status http
+sprite-env service logs http
+```
+
+To see whether a service is listening yet, check from outside the Sprite. The status shows `runtime.ready: true` once the service listens on its port:
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite service status dev http
+```
+
+```bash HTTP API
+curl -sS "$API/sprites/dev/services/http" -H "$AUTH" -H "$API_VERSION"
+```
+</CodeGroup>
+
+### Find the URLs
+
+The `http` service is the Sprite's main web server. It answers at the Sprite's short URL and at a long form:
+
+```text
+https://dev-b35zb.sprites.app/
+https://http--dev--default--my-org.sprites.app/
+```
+
+Your short URL is the `url` field in `sprite get dev`.
+
+Any other service answers only at its own long address:
+
+```text
+https://dashboard--dev--default--my-org.sprites.app/
+```
+
+The pattern is `SERVICE--SPRITE--default--ORG.sprites.app`.
+
+### Try them while they're private
+
+A private URL answers only your organization:
+
+- In a browser, you're sent to sign in. By default, only organization admins get through. To let every member of the organization in, set `private_access` to `org_users`:
+
+  ```bash
+  curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+    -d '{"url_settings":{"auth":"sprite","private_access":"org_users"}}'
+  ```
+  {/* 16 Dec: jphenow's review of #332, confirmed in Sprites.SpriteUrlAuthorization (private_access defaults to "admins"; "org_users" allows any member) and url_settings.private_access in the 2026-12-01 OpenAPI. No SSH flag found. Not tested as a non-admin. */}
+- From scripts, send an organization token:
+
+  ```bash
+  curl -H "Authorization: Bearer $SPRITES_TOKEN" https://dev-b35zb.sprites.app/
+  ```
+
+Requests without a valid token are redirected to the sign-in page (`302`). Clients that send `Accept: application/json` get `401` instead.
+
+### Make the app public
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite update dev --public
+```
+
+```bash HTTP API
+curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"url_settings":{"auth":"public"}}'
+```
+</CodeGroup>
+
+The app is now open to the internet. The dashboard is still private. Making `http` public never opens another service.
+
+### Check the settings
+
+```bash
+ssh my-org@sprites.dev sprite get dev
+```
+
+```json
+"url_settings": {"auth": "public",
+                 "services": {"dashboard": {"auth": "sprite"}}}
+```
+
+`auth` is the `http` service. `services` lists every other HTTP service. `public` is open, and `sprite` is private.
+
+## Switch services between public and private
+
+<CodeGroup>
+```bash SSH
+# Make the dashboard public too
+ssh my-org@sprites.dev sprite update dev --public-service dashboard
+
+# Close the dashboard again
+ssh my-org@sprites.dev sprite update dev --private-service dashboard
+
+# Close the app
+ssh my-org@sprites.dev sprite update dev --private
+
+# Several at once
+ssh my-org@sprites.dev sprite update dev --private --public-service dashboard
+```
+
+```bash HTTP API
+# Make the dashboard public
+curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"url_settings":{"services":{"dashboard":{"auth":"public"}}}}'
+
+# Close the app
+curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"url_settings":{"auth":"sprite"}}'
+```
+</CodeGroup>
+
+<Note>
+Send `url_settings` in a request of its own, not combined with other updates.
+
+If you set `private_access` to `org_users`, send it again whenever you send `"auth":"sprite"`. Without it, browser access goes back to organization admins only.
+</Note>
+
+## Keep a service internal
+
+Not every service should be on the internet. A database, cache or internal API can stay private and be reached only by the Sprites you choose, through a [service grant](/sprites-2/internal-network):
+
+```bash
+# Let Sprites labeled `api` reach the `db` TCP service on Sprites labeled `storage`.
+ssh my-org@sprites.dev "service-grant create api-to-db \
+  --scope org --service db \
+  --source-label api --target-label storage"
+```
+
+Inside a granted Sprite, the service on a Sprite named `storage` is at `db--storage.sprite.internal:5432`, or `http://SERVICE--SPRITE.sprite.internal/` for an HTTP service. This works for both HTTP and TCP services, and needs no public URL.
+
+To choose how a service is reached:
+
+| Who needs it? | Do this |
+|---------------|---------|
+| Anyone on the internet | Make its URL public |
+| You and your organization | Leave its URL private (the default) |
+| Only specific other Sprites | Leave it private and add a service grant |
+| Only you, from your laptop | [SSH port forwarding](/sprites-2/ssh#port-forwarding) |
+
+## Declare services when you create a Sprite
+
+You can declare service endpoints up front with `NAME:PORT[:http|tcp]`:
+
+<CodeGroup>
+```bash SSH
+ssh my-org@sprites.dev sprite create storage --service http:8080 --service db:5432:tcp
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{
+    "name": "storage",
+    "services": {"http": {"endpoint": {"port": 8080, "protocol": "http"}},
+                 "db": {"endpoint": {"port": 5432, "protocol": "tcp"}}}}'
+```
+</CodeGroup>
+
+## Service options
+
+| Option | CLI flag | Meaning |
+|--------|----------|---------|
+| Port and protocol | `--port`, `--protocol` | Where it listens: `http` (default) or `tcp`. |
+| Command | `-- COMMAND...` or `--argv '[...]'` | What to run. |
+| Restart policy | `--restart` | `always` (default), `on-failure` or `never`. |
+| Working directory and environment | `--cwd`, `--env KEY=VALUE` | The process environment. |
+| Dependencies | `needs` (JSON) | Services to start first. |
+| Stop behavior | `--stop-signal`, `--stop-grace-ms` | Signal to send (default `SIGTERM`) and time before the process is killed (default 10000, max 20000). |
+| Description | `--description` | Shown in discovery. Explain the protocol for agents. |
+
+A Sprite can have up to 32 services. Names use lowercase letters, digits and `-`, with no `--` and no `sprite` prefix.
+
+Manage services with:
+
+```bash
+sprite-env service restart http
+sprite-env service stop http
+sprite-env service start http
+```
+
+## What callers see while a service starts
+
+Services start again on every wake. A request to a service that is still starting waits until it listens on its port, for up to 60 seconds, or the Sprite's `service_connect_grace_ms` when that's longer.
+
+{/* 15 Dec: matches the API code (Sprites.Sprite.service_start_wait_ms: max of service_connect_grace_ms and 60 s; grace default 5 s) and the current ssh docs SERVICES section. The beta source said 504 after about 30 s and 502 internal_error. */}
+
+| Response | Cause |
+|----------|-------|
+| `503 service_start_timeout`, with `Retry-After` | The service didn't start listening in time. A TCP connection is closed instead. |
+| `503 service_not_running` | The service is stopped or crashed. |
+| `502 service_unreachable` | Nothing listens on the port, and no service process owns it. Sprites retries for `service_connect_grace_ms` (5 seconds by default) first. |
+| `404 public_service_not_found` | No service with that name exists on the Sprite. |
+
+## Things to know about public URLs
+
+- **Only HTTP services can be public.** Making a TCP service public fails with `public_service_not_http`. Reach TCP services from other Sprites through the [internal network](/sprites-2/internal-network), or from your laptop with [SSH port forwarding](/sprites-2/ssh#port-forwarding).
+- **A service must exist before you make it public.** The setting stays with its name: delete `dashboard` and register it again, and it's public again. Make it private first if it shouldn't be.
+- **Deleting a Sprite closes its URLs.** A new Sprite with the same name starts private.
+- **The platform doesn't sign anyone in on a public URL.** If your app has its own login, it must check callers itself. The caller's `Authorization` header reaches your app, so you can use it for that. The platform removes it if it holds a Sprites or Fly.io token, or if it's sent more than once.
+  {/* 16 Dec: per jphenow's review of #332. */}
+- **Identity headers.** Requests to a service's long address carry `x-sprite-public-internet: true` plus `x-sprite-org-id`, `x-sprite-name` and `x-sprite-ref`. The Sprite's short URL sends `x-sprite-id` instead of `x-sprite-name` and leaves out `x-sprite-public-internet`. The platform sets these headers and drops any of them that a caller tries to send.
+  {/* x-sprite-cluster-id is also sent; left out of the list because clusters aren't documented. */}
+
+## Make a service public across a pool of Sprites
+
+Rather than switching each Sprite, use a grant from the reserved `sprite_public_internet` source. This makes `dashboard` public on every Sprite labeled `public-dashboard`:
+
+```bash
+ssh my-org@sprites.dev "service-grant create public-dashboards \
+  --scope org \
+  --service dashboard \
+  --source-label sprite_public_internet \
+  --target-label public-dashboard"
+```
+
+A grant opens only the service's long address. For `http`, use `--public` to open the Sprite's short URL.
+
+The `--public` and `--public-service` switches are grants too, with IDs that start with `url-public-`. They show up in `service-grant list`, but only `sprite update` and `url_settings` change them.
+
+## Run Docker containers
+
+The default image runs systemd, so installing Docker starts the daemon, and systemd starts it again after every stop, restore and fork:
+
+```bash
+sudo apt-get update && sudo apt-get install -y docker.io
+sudo docker run -d --restart unless-stopped --name web -p 8081:80 nginx:alpine
+```
+
+The example maps nginx to port 8081 because the `http` service in this example already uses 8080. To give it a URL, register the port as a service: `sprite-env service register web --port 8081 --protocol http`.
+
+Start containers with `--restart unless-stopped` (or `always`) so they come back with the daemon.
+{/* 16 Dec: per jphenow's review of #332. Don't also run dockerd as a service: a second daemon crash-loops. */}
