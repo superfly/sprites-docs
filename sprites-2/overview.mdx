@@ -99,8 +99,9 @@ Nothing changes for organizations that joined the beta. Your organization, its S
 | Durable root disk | Up to 1 TB |
 | Ephemeral disk | Up to 100 GB |
 | Checkpoints kept | The last 100 for each Sprite |
-| Sprite creates | 10 a minute by default; paid plans allow more |
-| Running Sprites | 10 at once by default; paid plans allow more |
+| Sprites | 3 in all on the Free plan, running or not; no limit on Developer, Team and Enterprise |
+| Running Sprites | 100 at once on Developer; 2,500 on Team and Enterprise |
+| Sprite creates | 10 a minute on Free; 80 on Developer; 250 on Team and Enterprise |
 | Checkpoint, restore and fork operations | 30 per minute |
 | Fork depth | 8 ancestors |
 | Live forks from one checkpoint | 10,000 |
@@ -111,6 +112,9 @@ Nothing changes for organizations that joined the beta. Your organization, its S
 | Connector request body | 32 MB |
 | Sprite URL requests | 100 MB request body, 5 GiB response, 100 seconds to the first byte |
 | Region | Virginia (`iad`) only |
+
+The Sprite counts come from your organization's Fly.io plan. Compare the plans on the [pricing page](https://fly.io/pricing/).
+{/* 17 Dec: plan limits from web's Organizations::PlanLimits (DEFAULTS: Free max_sprites 3; ALLOWANCES: Pay As You Go/Developer 100 active, 100 warm, 80 creates a minute; Team and Enterprise 2,500, 2,500, 250). Free's running and create limits are sprites-api's Initiate defaults (plans.ex: 10 and 10). Only Free, the $1 trial and cardless prepaid orgs have a cap on every Sprite (Enforcement.sprite_cap/1). An org with a Sprites plan gets the higher of each limit. Orgs on Pay As You Go before web#5247 (7 Dec) keep Initiate's 10 running and 10 creates until the allowances are backfilled. */}
 {/* sprites-api#2674 (v0.5.2, 14 Dec): default RAM 4096 to 8192 MB (@default_compute_ram_mb); ssh docs "max_ram_gb ... Default 8". */}
 
 {/* Sprite URL limits: Chris's 4 Dec release notes, sprites-api#2280 (match Cloudflare). */}
