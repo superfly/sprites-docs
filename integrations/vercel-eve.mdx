@@ -29,6 +29,7 @@ The eve server makes every call; nothing inside the Sprite connects out to eve, 
 You need:
 
 - An agent using **eve 1.x** (at least **1.1.0**) and **Node.js 24 or later**.
+- Git and npm to build the provider from source.
 - A **Sprites 2 organization**. Set `SPRITES_TOKEN` in both the build environment and the running agent's environment. Both need access to the same organization's Sprites.
 
 ## Set up
@@ -36,10 +37,21 @@ You need:
 Run these commands from the directory that contains the agent's `package.json` and `agent/` folder. In a monorepo, this is usually the agent's package directory rather than the repository root.
 
 <Steps>
-  <Step title="Install the provider">
+  <Step title="Install the provider from GitHub">
+    The repository contains TypeScript source. Build it once and save the package in your agent's `vendor/` directory. Installing directly with `npm install github:superfly/sprites-eve` skips the build.
+
     ```bash
-    npm install @flydotio/sprites-eve
+    mkdir -p vendor
+    src=$(mktemp -d)
+    git clone https://github.com/superfly/sprites-eve.git "$src"
+    git -C "$src" checkout 6a03f338792c6f93176f7823213278cb4a9e7518
+    npm --prefix "$src" ci
+    npm --prefix "$src" run build
+    npm pack "$src" --pack-destination ./vendor
+    npm install ./vendor/flydotio-sprites-eve-0.0.1.tgz
     ```
+
+    Commit the `.tgz` file along with the changes to `package.json` and `package-lock.json` so teammates and CI can run `npm ci` without rebuilding the provider. The import name is still `@flydotio/sprites-eve`.
   </Step>
   <Step title="Point the sandbox at Sprites">
     ```ts agent/sandbox.ts
