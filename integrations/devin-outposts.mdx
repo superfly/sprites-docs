@@ -1,0 +1,164 @@
+---
+title: Devin Outposts
+description: "Run each Devin Outposts session in its own Sprite: deploy a reference orchestrator on one Fly Machine, fork sessions from a template, and keep work across sleep."
+---
+
+<Warning>
+This integration needs a [Sprites 2](/sprites-2/overview) organization, because each session is forked from a template checkpoint. See [Get access](/sprites-2/overview#get-access).
+</Warning>
+
+[Devin Outposts](https://docs.devin.ai/cloud/outposts/overview) let Devin run the agent loop and the model while the session's commands, file edits and repository operations run on a machine you control. With Sprites, each Devin session gets its own Sprite. When the session sleeps, the Sprite sleeps with its disk intact, so a resumed session finds its checkouts, uncommitted work and installed dependencies where it left them. There is no archive to upload or restore.
+
+You can run a personal outpost in any Sprite, or deploy [`superfly/sprites-devin-outposts`](https://github.com/superfly/sprites-devin-outposts), an open source orchestrator, to serve a shared outpost for your whole Devin organization.
+
+## How it works
+
+The orchestrator is one always-on Fly Machine. It watches the outpost's queue and, for each waiting session:
+
+1. Claims the session.
+2. Forks a Sprite named `outpost-<session id>` from a checkpoint of a template Sprite. The template already holds the Devin worker and anything you add with `TEMPLATE_SETUP`, so a new session is ready in seconds.
+3. Maps the session's network policy onto the Sprite's [network policy](/concepts/networking).
+4. Runs Devin's worker as a [service](/concepts/services) in the Sprite. The worker opens one outbound connection to Devin; nothing connects inbound.
+
+| Devin session | Sprite |
+|---|---|
+| Starts | Forked from the template |
+| Sleeps (suspended) | Worker service removed; the Sprite [pauses](/concepts/lifecycle) with its disk |
+| Resumes | Same Sprite wakes, worker starts again |
+| Terminated | Sprite deleted |
+
+Devin puts an idle session to sleep after a few minutes. A session terminated while it sleeps never reaches the orchestrator, so its Sprite is deleted once it has been unused for `IDLE_SPRITE_TTL_HOURS` (24 by default).
+
+## Before you begin
+
+You need:
+
+- A **Devin plan with Outposts**: Pro, Max or Teams.
+- A **Sprites 2 organization**.
+- A Fly.io organization to host the orchestrator's Machine.
+- [`flyctl`](https://fly.io/docs/flyctl/install/) v0.5.34 or later to create the restricted Sprites token and deploy the orchestrator. The `sprite` CLI doesn't work with Sprites 2.
+
+## Deploy a shared outpost
+
+<Steps>
+  <Step title="Create the outpost">
+    In Devin, open **Settings → Environment → Outposts** and create a shared Linux outpost. Copy its token, or create a v3 service-user token with **Outposts write**.
+  </Step>
+  <Step title="Narrow the Sprites token">
+    Create a Sprites token limited to Sprites whose names start with `outpost-`, so the orchestrator can't see or change any other Sprite in the organization:
+
+    ```bash
+    fly tokens create sprites --org my-org --name devin-outposts --name-prefix outpost-
+    ```
+
+    Use the printed token as `SPRITE_TOKEN` below. To revoke it, revoke `devin-outposts` in the organization's Sprites tokens.
+  </Step>
+  <Step title="Deploy the orchestrator">
+    ```bash
+    git clone https://github.com/superfly/sprites-devin-outposts.git
+    cd sprites-devin-outposts
+    fly launch --no-deploy
+    fly secrets set OUTPOST=my-outpost DEVIN_OUTPOSTS_TOKEN=... SPRITE_TOKEN=...
+    fly deploy
+    fly scale count 1
+    ```
+
+    Run exactly one Machine. A second one would claim sessions under the same identity.
+  </Step>
+  <Step title="Start a session">
+    Start a session in Devin Cloud and pick your outpost under **Configuration → Virtual environment**, or start one in Slack with `!outpost my-outpost`. Ask Devin to run these commands in the outpost:
+
+    ```bash
+    hostname
+    uname -m
+    id -un
+    ```
+
+    With the default setup, expect a Sprite name starting with `outpost-`, then `x86_64` and `sprite`. If you set `SPRITE_PREFIX`, the name starts with that prefix instead.
+  </Step>
+</Steps>
+
+List the session Sprites with `ssh my-org@sprites.dev sprite list`, and open a shell in one with `ssh outpost-<session id>--default--my-org@sprites.dev`, replacing `my-org` with your organization's slug.
+
+## Prepare the template
+
+Every session forks from the template Sprite, `outpost-template`. Set `TEMPLATE_SETUP` to shell commands that run once in the template's working directory before it is checkpointed, such as cloning your repositories or installing toolchains:
+
+```bash
+fly secrets set TEMPLATE_SETUP='git clone https://github.com/acme/app repos/app && cd repos/app && npm ci'
+```
+
+Changing `TEMPLATE_SETUP` makes a new checkpoint. Existing session Sprites keep working; new sessions fork the new one.
+
+<Warning>
+Everything in the template is copied into every session's Sprite. Don't put secrets, personal logins or SSH keys in it.
+</Warning>
+
+## Configuration
+
+| Variable | Default | Description |
+|---|---|---|
+| `OUTPOST` | required | Outpost name or id (`outpost_env-...`) |
+| `DEVIN_OUTPOSTS_TOKEN` | required | Token with the Outposts write scope |
+| `SPRITE_TOKEN` | required | Sprites token, narrowed to `SPRITE_PREFIX` |
+| `ACCEPTOR_ID` | `sprites-$FLY_APP_NAME` | Claim identity. Unique in the Devin account and stable for this install |
+| `SPRITE_PREFIX` | `outpost-` | Prefix of every Sprite the orchestrator creates |
+| `TEMPLATE_SPRITE` | `<prefix>template` | The Sprite sessions fork from |
+| `TEMPLATE_SETUP` | empty | Commands run once in the template before its checkpoint |
+| `MAX_CONCURRENT_SESSIONS` | `10` | Sessions served at once; the rest wait in the queue |
+| `IDLE_SPRITE_TTL_HOURS` | `24` | Delete Sprites of sessions no longer served after this long unused. `0` keeps them |
+| `WORKER_START_LIMIT` | `5` | Release a session whose worker failed to start this many times |
+
+## Network policy
+
+A session's security profile can restrict its network access. The orchestrator maps it to the Sprite's network policy and always allows the outpost gateway, `static.devin.ai` and `api.devin.ai`. Destinations Sprites can't express are blocked:
+
+- Hostnames become domain rules. `*` works as a whole leading label (`*.example.com`) or alone; other patterns are blocked.
+- IPv4 addresses and CIDRs are allowed on TCP ports 443 and 80.
+- IPv6 destinations are blocked.
+
+## Personal outposts
+
+A personal outpost doesn't need the orchestrator. In any Sprite:
+
+```bash
+curl -fsSL https://cli.devin.ai/install.sh | bash
+devin auth login
+mkdir -p ~/outpost && cd ~/outpost
+devin worker start --outpost=my-sprite
+```
+
+Run the worker as a [service](/concepts/services) so it survives the console session, and hold the Sprite awake while it serves with `sprite-env keep-awake`. Sprites 2 has no Tasks API.
+
+## Limitations
+
+- Linux only. Sprites don't run macOS or Windows outposts.
+- A session's `spec.image` (a prebuilt organization image) is ignored; sessions run in the template.
+- Browser and computer-use features need Chrome and a display in the template, which `TEMPLATE_SETUP` can install.
+- Forks count toward the Sprites 2 [limits](/sprites-2/overview#limits), including checkpoint, restore and fork operations per minute.
+
+## Troubleshooting
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| Sessions stay queued | The orchestrator isn't running, or `OUTPOST` names a different outpost | Check `fly logs` for `serving outpost ...` and the outpost id |
+| The orchestrator logs 403 from Sprites | `SPRITE_TOKEN` is narrowed to a different prefix than `SPRITE_PREFIX` | Narrow the token to the same prefix |
+| Fork fails on the first session | The organization isn't on Sprites 2 | Use a token for a Sprites 2 organization |
+| A resumed session asks you to start a new one | Its Sprite was deleted after `IDLE_SPRITE_TTL_HOURS` | Raise the TTL to keep sleeping sessions resumable longer |
+
+## Related documentation
+
+<CardGroup cols={2}>
+  <Card title="Devin Outposts" icon="book-open" href="https://docs.devin.ai/cloud/outposts/overview">
+  Devin's overview of outposts and the orchestration contract
+</Card>
+  <Card title="sprites-devin-outposts" icon="github" href="https://github.com/superfly/sprites-devin-outposts">
+  Source for the orchestrator
+</Card>
+  <Card title="Sprites 2" icon="sparkles" href="/sprites-2/overview">
+  Forking, limits and how to get access
+</Card>
+  <Card title="Lifecycle and Persistence" icon="layers" href="/concepts/lifecycle">
+  How a Sprite pauses, wakes, and keeps its filesystem
+</Card>
+</CardGroup>

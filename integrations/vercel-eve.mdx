@@ -1,0 +1,135 @@
+---
+title: Vercel eve
+description: "Run eve agent sandboxes on Sprites with @flydotio/sprites-eve: one Sprite per session, suspended when idle and deleted when the session ends."
+---
+
+<Warning>
+This integration needs a [Sprites 2](/sprites-2/overview) organization to fork sessions from a template checkpoint. See [Get access](/sprites-2/overview#get-access).
+</Warning>
+
+[eve](https://eve.dev) is Vercel's framework for building agents. Its sandbox is pluggable: the eve server calls a sandbox provider for every command and file operation the agent makes. [`@flydotio/sprites-eve`](https://github.com/superfly/sprites-eve) is a sandbox provider that gives each eve session its own Sprite.
+
+## How it works
+
+If your agent has workspace files, skills or a `prepare` step, eve builds them into a template. Each session starts from a copy of that template. If the agent has none of these, each session starts with a blank Sprite.
+
+| eve | Sprite |
+|---|---|
+| `eve build` | Creates or reuses a template checkpoint if needed |
+| Session starts | Forks the template checkpoint or creates a blank Sprite |
+| Tool call | Runs over exec as user `sprite`, starting in `/workspace` |
+| Session goes idle | Suspends the Sprite; its disk stays |
+| Session resumes | Wakes the same Sprite |
+| Session ends | Deletes the Sprite |
+
+The eve server makes every call; nothing inside the Sprite connects out to eve, and nothing connects in.
+
+## Before you begin
+
+You need:
+
+- An agent using **eve 1.x** (at least **1.1.0**) and **Node.js 24 or later**.
+- Git and npm to build the provider from source.
+- A **Sprites 2 organization**. Set `SPRITES_TOKEN` in both the build environment and the running agent's environment. Both need access to the same organization's Sprites.
+
+## Set up
+
+Run these commands from the directory that contains the agent's `package.json` and `agent/` folder. In a monorepo, this is usually the agent's package directory rather than the repository root.
+
+<Steps>
+  <Step title="Install the provider from GitHub">
+    The repository contains TypeScript source. Build it once and save the package in your agent's `vendor/` directory. Installing directly with `npm install github:superfly/sprites-eve` skips the build.
+
+    ```bash
+    mkdir -p vendor
+    src=$(mktemp -d)
+    git clone https://github.com/superfly/sprites-eve.git "$src"
+    git -C "$src" checkout 6a03f338792c6f93176f7823213278cb4a9e7518
+    npm --prefix "$src" ci
+    npm --prefix "$src" run build
+    npm pack "$src" --pack-destination ./vendor
+    npm install ./vendor/flydotio-sprites-eve-0.0.1.tgz
+    ```
+
+    Commit the `.tgz` file along with the changes to `package.json` and `package-lock.json` so teammates and CI can run `npm ci` without rebuilding the provider. The import name is still `@flydotio/sprites-eve`.
+  </Step>
+  <Step title="Point the sandbox at Sprites">
+    ```ts agent/sandbox.ts
+    import { defineSandbox } from "eve/sandbox";
+    import { SpritesSandbox } from "@flydotio/sprites-eve";
+
+    export const environment = SpritesSandbox.environment();
+
+    export default defineSandbox(() => environment.open({ networkPolicy: "deny-all" }));
+    ```
+  </Step>
+  <Step title="Keep the Sprites SDK out of eve's bundle">
+    Without this, the agent fails to load with `Cannot find module '../package.json'`:
+
+    ```ts agent/agent.ts
+    export default defineAgent({
+      model: "...",
+      build: { externalDependencies: ["@fly/sprites"] },
+    });
+    ```
+  </Step>
+  <Step title="Build and run">
+    For local development, run `eve dev`. If your team deploys from CI, run `eve build` in the deployment job with the agent's package directory as the working directory.
+
+    Once the agent is running, start a session. Ask the agent to run these commands in its sandbox:
+
+    ```bash
+    hostname
+    uname -m
+    id -un
+    ```
+
+    With the default setup, expect a Sprite name starting with `eve-`, then `x86_64` and `sprite`. If you set `namespace`, the name starts with that namespace followed by a hyphen instead.
+  </Step>
+</Steps>
+
+<Tip>
+For projects with many dependencies, include `package.json` and `package-lock.json` in the workspace and run `npm ci` in `prepare` instead of copying `node_modules`. The dependencies install once per template and carry over to each session.
+</Tip>
+
+## Options
+
+`SpritesSandbox.environment()` takes:
+
+| Option | Default | Description |
+|---|---|---|
+| `token` | `SPRITES_TOKEN` | Sprites API token |
+| `namespace` | `"eve"` | Prefix for every Sprite name, so agents sharing an organization don't collide |
+| `workspaceRoot` | `/workspace` | Where commands start; created if missing |
+| `env` | `{}` | Variables set on every command |
+| `idleTimeoutMs` | `300000` | How long a session stays idle before its Sprite is suspended. `false` leaves the Sprite to pause itself |
+| `suspendOnStop` | `false` | Suspend on `sandbox.stop()` instead of waiting for the Sprite to pause itself |
+
+Session Sprites are named `<namespace>-<hash of session id>` and templates `<namespace>-tpl-<key>`, so a token narrowed to that prefix is enough: `fly tokens create sprites --org my-org --name eve --name-prefix eve-` (flyctl v0.5.34 or later).
+
+## Network policy
+
+`open()` takes `networkPolicy`, and the sandbox has `setNetworkPolicy()`. Both accept `"allow-all"`, `"deny-all"` or `{ allow: [...domains] }`, which map onto the Sprite's [network policy](/concepts/networking). Sprites filter egress by domain, so subnets and per-request rules throw.
+
+## Limitations
+
+- Old template Sprites aren't deleted when the agent's template changes. Remove unused `<namespace>-tpl-*` Sprites yourself.
+- The network policy is applied just after the Sprite is created. If the process crashes between the two, the Sprite is left unrestricted.
+- Forks count toward the Sprites 2 [limits](/sprites-2/overview#limits), including checkpoint, restore and fork operations per minute.
+
+## Related documentation
+
+<CardGroup cols={2}>
+  <Card title="eve" icon="book-open" href="https://eve.dev">
+  Vercel's agent framework
+</Card>
+  <Card title="sprites-eve" icon="github" href="https://github.com/superfly/sprites-eve">
+  Source, example agent and smoke test
+</Card>
+  <Card title="Sprites 2" icon="sparkles" href="/sprites-2/overview">
+  Forking, limits and how to get access
+</Card>
+  <Card title="Checkpoints" icon="layers" href="/concepts/checkpoints">
+  How checkpoints work
+</Card>
+</CardGroup>
