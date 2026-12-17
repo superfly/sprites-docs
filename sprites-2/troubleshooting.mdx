@@ -146,13 +146,14 @@ Sprites 2 runs only in Virginia (`iad`) for now, and you can't choose a region. 
 
 ## You can't start or create more Sprites
 
-By default, an organization can run 10 Sprites at once and create 10 Sprites a minute. Paid plans allow more. See [Limits](/sprites-2/overview#limits).
+How many Sprites an organization can run at once, and create a minute, depends on its Fly.io plan. On the Free plan, it can have 3 Sprites in all, running or not. See [Limits](/sprites-2/overview#limits).
 
+- On the Free plan, creating a fourth Sprite fails with `402` and `free_plan_limit`. Delete a Sprite, or move to another plan.
 - Past the running limit, starting or waking another Sprite fails with `429` and `org_limit_exceeded`: "Maximum concurrent sprites limit (N) reached for your organization." Stop Sprites you aren't using, or wait for one to go idle.
 - Past the create limit, creating a Sprite fails with `429` and `rate_limited`. Wait and try again.
 
-Both responses include a `Retry-After` header with the number of seconds to wait. To ask for a higher limit, [contact support](https://fly.io/dashboard/support).
-{/* Limits match #302's overview table (Jon, 14 Dec). Codes: sprites-api lib/sprites/provider_org.ex (org_limit_exceeded max_active_sprites; rate_limited sprite_creates_per_minute, with retry_ms), errors.ex message; plans.ex default plan 10 running, 10 creates a minute, paid plans higher. TODO(Jon): is support the way to raise a limit at GA, or only a plan change? A beta tester needed ~90. */}
+The two `429` responses include a `Retry-After` header with the number of seconds to wait. To ask for a higher limit, [contact support](https://fly.io/dashboard/support).
+{/* Limits match #302's overview table (Jon, 14 Dec). Codes: sprites-api lib/sprites/provider_org.ex (org_limit_exceeded max_active_sprites; rate_limited sprite_creates_per_minute, with retry_ms), errors.ex message. Per-plan numbers: see the comment under overview.mdx Limits. Free cap: sprites-api lib/sprites/billing/problem_details.ex build_free_plan_cap (402, free_plan_limit). TODO(Jon): is support the way to raise a limit at GA, or only a plan change? A beta tester needed ~90. */}
 
 ## You can't reuse a name right after deleting a Sprite
 
