@@ -170,6 +170,8 @@ curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
 
 <Note>
 Send `url_settings` in a request of its own, not combined with other updates.
+
+If you set `private_access` to `org_users`, send it again whenever you send `"auth":"sprite"`. Without it, browser access goes back to organization admins only.
 </Note>
 
 ## Keep a service internal
