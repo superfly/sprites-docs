@@ -55,11 +55,15 @@
                   "sprites-2/usage-and-billing"
                 ]
               },
+              "sprites-2/sdks",
               "sprites-2/automations",
               "sprites-2/spend-limits",
+              "concepts/connectors",
               "sprites-2/connectors",
+              "sprites-2/fly-private-network",
               "sprites-2/troubleshooting",
-              "concepts/claude-linked-billing"
+              "concepts/claude-linked-billing",
+              "concepts/link-agent-payments"
             ]
           },
           {
@@ -92,8 +96,6 @@
                 "group": "Concepts",
                 "pages": [
                   "concepts/checkpoints",
-                  "concepts/connectors",
-                  "concepts/link-agent-payments",
                   "concepts/lifecycle",
                   "concepts/networking",
                   "concepts/services"

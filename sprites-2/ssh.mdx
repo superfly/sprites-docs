@@ -78,7 +78,7 @@ sftp dev--default--my-org@sprites.dev
 
 ### rsync
 
-`rsync` runs over SSH too. The default base image already includes `rsync`. With a [custom image](/sprites-2/custom-images), install it in the Sprite as well as locally:
+`rsync` runs over SSH too. The default base image already includes `rsync`. With a custom image, install it in the Sprite as well as locally:
 
 ```bash
 rsync -avz ./site/ dev--default--my-org@sprites.dev:/home/sprite/site/

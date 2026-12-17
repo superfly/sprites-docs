@@ -141,6 +141,8 @@ Inside a Sprite, you can take a checkpoint yourself:
 sprite-env checkpoints create --comment "deps installed"
 ```
 
+Run it from a shell or a service in the Sprite. Through the HTTP exec API, it returns `409`.
+
 ## Manage checkpoints
 
 <CodeGroup>
@@ -171,7 +173,7 @@ curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$API_VERSION" -H "$
 ```
 </CodeGroup>
 
-See [Disks](/sprites-2/disks) for details.
+{/* Link "See Disks for details" to /sprites-2/disks when the Disks guide ships. */}
 
 ## Limits
 

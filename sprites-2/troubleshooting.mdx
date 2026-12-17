@@ -56,10 +56,10 @@ fly sprites keep-awake -s dev --release
 
 Inside the Sprite, `sprite-env keep-awake --for 30m` holds the Sprite itself.
 
-To change how long a Sprite waits before it sleeps, set `idle_timeout_ms` in its config, from 10 seconds to 24 hours. To keep it running until you stop it, set `auto_idle` to `false`. Both take effect at the Sprite's next cold start. Run `ssh docs@sprites.dev` and see "Idle, wake, and keep-awake" for the details.
+To change how long a Sprite waits before it sleeps, set `idle_timeout_ms` in its config, from 10 seconds to 24 hours. To keep it running until you stop it, set `auto_idle` to `false`. Both take effect right away, even on a running Sprite. Run `ssh docs@sprites.dev` and see "Idle, wake, and keep-awake" for the details.
 
 Sprites 2 doesn't have the Sprites 1 Tasks API (`/v1/tasks`). Use a keep-awake hold instead.
-{/* ssh docs IDLE, WAKE, AND KEEP-AWAKE: default idle 30 s, idle_timeout_ms 10000 to 86400000, lease up to 1 h, settings apply at next cold start; default idle action is suspend (warm stop if it can't; sprites-api#2674, v0.5.2, 14 Dec). Beta tester hit the detached-build case on day one (Discourse 11314). */}
+{/* ssh docs IDLE, WAKE, AND KEEP-AWAKE: default idle 30 s, idle_timeout_ms 10000 to 86400000, lease up to 1 h, settings apply right away (tested 15 Dec in both directions; the ssh docs' old "next cold start" line is being corrected); default idle action is suspend (warm stop if it can't; sprites-api#2674, v0.5.2, 14 Dec). Beta tester hit the detached-build case on day one (Discourse 11314). */}
 
 ## Large uploads fail with `exec_stream_lost`
 
@@ -88,16 +88,17 @@ fly sprites exec -s dev -- ls -la
 
 To copy files:
 
-- For files up to 16 MiB, use `fly sprites file push` and `fly sprites file pull`. A larger push fails with `HTTP 413`.
-- For larger files, use `scp` or SFTP to the Sprite's address, `NAME--default--my-org@sprites.dev`.
+- **Into the Sprite:** use `fly sprites file push` for files up to 16 MiB. A larger push fails with `HTTP 413`, so use `scp` or SFTP to the Sprite's address, `NAME--default--my-org@sprites.dev`.
+- **Out of the Sprite:** use `fly sprites file pull`. The 16 MiB limit doesn't apply. `scp` and SFTP work too.
+{/* 15 Dec (jphenow): fly v0.5.34 pulled files of 40, 100, 200, 500 and 1,000 MiB with matching sha256 (3 of 3 for each size from 100 up), run from another Sprite, not a laptop. A 20 MiB push got HTTP 413. On Sprites 2, pull reads over exec and push uses fs/write. */}
 
 ```bash
 fly sprites file push -s dev ./config.yml /home/sprite/config.yml
 scp big-file.tgz dev--default--my-org@sprites.dev:/tmp/big-file.tgz
 ```
 
-Files you push with `fly sprites file push` belong to root, so changing or deleting them inside the Sprite takes `sudo`. The Sprites 1 `fs/read` and `fs/list` endpoints don't exist in Sprites 2.
-{/* Jae, 14 Dec (#fly-sprites): the sprite CLI won't be updated for Sprites 2 (Sprites 1 bug fixes only); a converted org needs flyctl even for its Sprites 1 Sprites (sprite CLI 2026-12-02 got 401 "authentication failed" there). 14 Dec, tested live from a Mac: fly v0.5.34 pushed and pulled a small file intact (root:root); 150 MB push got HTTP 413 (ssh docs "Files": fs/write is at most 16 MiB). sprite CLI 2026-12-02: push "directory /tmp does not exist", pull "file does not exist". flyctl#6066. Root ownership: drop the sudo sentence once s2_host#408 deploys (see sprites-docs#311). */}
+Files you push with `fly sprites file push` belong to root, and so do any folders that `--parents` creates. Editing the files inside the Sprite takes `sudo`. So does moving or deleting them in a folder that root owns. In a folder you own, such as `/home/sprite`, `mv` and `rm` work without it. The Sprites 1 `fs/read` and `fs/list` endpoints don't exist in Sprites 2.
+{/* Jae, 14 Dec (#fly-sprites): the sprite CLI won't be updated for Sprites 2 (Sprites 1 bug fixes only); a converted org needs flyctl even for its Sprites 1 Sprites (sprite CLI 2026-12-02 got 401 "authentication failed" there). 14 Dec, tested live from a Mac: fly v0.5.34 pushed and pulled a small file intact (root:root); 150 MB push got HTTP 413 (ssh docs "Files": fs/write is at most 16 MiB). sprite CLI 2026-12-02: push "directory /tmp does not exist", pull "file does not exist". flyctl#6066. Root ownership: drop the sudo sentences once s2_host#408 deploys (see sprites-docs#311). 15 Dec (jphenow): as sprite, rm and mv of a root-owned file in /home/sprite worked; appending to it, and rm inside a folder the file API created, failed with "Permission denied". */}
 
 ## A token or CLI is rejected
 
@@ -134,7 +135,8 @@ To get the right URL for a specific service, run `sprite-env connectors find` wi
 
 ## A private URL returns `401` or asks you to sign in
 
-A Sprite's URLs are private until you make them public. A private URL answers a browser signed in to your organization, or a request that sends `Authorization: Bearer TOKEN` with an organization token that allows `proxy` on the Sprite. Use a token for calls from scripts, Fly Machines or other services. To open the URL to anyone, run `fly sprites config update -s dev --url-auth public`. Run `ssh docs@sprites.dev` and see "Public and private URLs" for the details.
+A Sprite's URLs are private until you make them public. A private URL answers a browser signed in as an organization admin, or a request that sends `Authorization: Bearer TOKEN` with an organization token that allows `proxy` on the Sprite. Use a token for calls from scripts, Fly Machines or other services. To let every member of the organization in from a browser, set `url_settings.private_access` to `org_users` through the API. To open the URL to anyone, run `fly sprites config update -s dev --url-auth public`. Run `ssh docs@sprites.dev` and see "Public and private URLs" for the details.
+{/* 16 Dec: browser access defaults to org admins (Sprites.SpriteUrlAuthorization, private_access "admins"); "org_users" allows any member. Confirmed by jphenow in the review of #332. Not tested as a non-admin. */}
 {/* ssh docs PUBLIC AND PRIVATE URLS; sprites-api lib/sprites/sprite_url_authorization.ex (browser access: admins by default, or org_users). Support theme from Ben J, 14 Dec (community 29273, 29274 ask for caller identity and narrower access; those are feature requests, not covered here). */}
 
 ## Requests to a Sprite are slow from outside North America
@@ -170,6 +172,7 @@ Streamed responses report errors inside the stream, so check the last line. See 
 | `name_being_deleted` | A Sprite with that name is still being deleted | Retry in a few seconds |
 | `exec_timeout` | The command ran past its timeout | Raise `timeout_ms` or `--timeout-ms`, up to 600000 |
 | `exec_stream_lost` | The output stream was lost | Check whether the command is still running before you rerun it |
+| `sprite_spend_limit_reached` | The Sprite reached its monthly spend limit and is stopped | An organization admin can raise or remove the limit. See [Start the Sprite again](/sprites-2/spend-limits#start-the-sprite-again) |
 | `org_limit_exceeded` | Your organization reached a limit, such as running Sprites | Stop Sprites you don't need, or wait for `Retry-After` |
 | `rate_limited` | Too many requests, such as Sprite creates, in a short time | Wait for `Retry-After`, then retry |
 | `service_not_running` | The service isn't running | Start it, or check its logs for why it stopped |
@@ -180,7 +183,7 @@ Streamed responses report errors inside the stream, so check the last line. See 
 | `ephemeral_disk` | The Sprite's disk is ephemeral | Ephemeral Sprites can't be checkpointed, restored or forked |
 | `unsupported_on_sprites_2` | That Sprites 1 operation, such as `fs/read`, `fs/list` or `services/signal`, doesn't exist on Sprites 2 | Use `fly sprites exec`, `fly sprites file`, `scp` or SFTP |
 | `compute_provider_not_enabled` | Sprites 2 isn't turned on for this organization | See [Get access](/sprites-2/overview#get-access) |
-{/* Meanings paraphrase public_message_for_code in sprites-api lib/sprites/errors.ex (14 Dec). unsupported_on_sprites_2 (409) comes from sprites-api#2672; until it deploys, those paths answer a plain 404. */}
+{/* Meanings paraphrase public_message_for_code in sprites-api lib/sprites/errors.ex (14 Dec). unsupported_on_sprites_2 (409) comes from sprites-api#2672, live 15 Dec. With the Sprites-Api-Version: 2026-12-01 header, fs/read and fs/list answer a plain 404 instead. */}
 
 ## Get help
 

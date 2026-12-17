@@ -266,7 +266,7 @@
         "properties": {
           "after": {
             "$ref": "#/components/schemas/AutomationActionAfter",
-            "description": "Exec only. none (default) takes no further lifecycle action; normal auto-idle still applies. sleep_if_woken sleeps after the batch only if it woke the sprite. sleep always sleeps after the batch, even if already awake or the command fails; it overrides simultaneous wake actions and other after policies. Sleeping suspends the sprite if the run found it suspended or its config sets auto_idle to suspend, and warm-stops it otherwise."
+            "description": "Exec only. none (default) takes no further lifecycle action; normal auto-idle still applies. sleep_if_woken sleeps after the batch only if it woke the sprite. sleep always sleeps after the batch, even if already awake or the command fails; it overrides simultaneous wake actions and other after policies. Sleeping suspends the sprite. If its config sets auto_idle to warm or false, it warm-stops instead, unless the run found it suspended."
           },
           "argv": {
             "description": "Required for exec. Run a script for shell syntax or multiple steps.",
@@ -3364,14 +3364,14 @@
         "properties": {
           "auto_idle": {
             "$ref": "#/components/schemas/AutoIdle",
-            "description": "What an idle Sprite does: one with no exec, shell, connection, or keep-awake lease open for `idle_timeout_ms`. `true` or `warm` (the default) warm-stops it; `suspend` suspends it, so the next request finds its processes as they were; `false` keeps it running until you stop it. Takes effect at the next cold start."
+            "description": "What an idle Sprite does: one with no exec, shell, connection, or keep-awake lease open for `idle_timeout_ms`. `true` or `suspend` (the default) suspends it, so the next request finds its processes as they were; `warm` warm-stops it; `false` keeps it running until you stop it. One that cannot suspend, with an ephemeral disk, more than 16 GiB of memory, or in some cases a network policy, warm-stops instead. A change applies right away to a running Sprite, and at the next start to a stopped one."
           },
           "ephemeral_disk": {
             "description": "True gives the Sprite an ephemeral disk: every cold start rebuilds it from the image, and its writes stay on the host running it. The Sprite keeps its identity when its disk starts over. A warm stop keeps the disk. A cold stop, idle eviction to cold, a host release, or a platform re-home rebuilds it. `max_disk_gb` is its size: 20 GiB by default, at most 100 GiB. Such a Sprite has no checkpoints and cannot be restored or forked. Those requests fail with 409 `ephemeral_disk`. Default false. Fixed at creation.",
             "type": "boolean"
           },
           "idle_timeout_ms": {
-            "description": "How long an idle Sprite stays running before it warm-stops or suspends, 10000 to 86400000. Null uses the default, 30000. Takes effect at the next cold start.",
+            "description": "How long an idle Sprite stays running before it warm-stops or suspends, 10000 to 86400000. Null uses the default, 30000. A change applies right away to a running Sprite, and at the next start to a stopped one.",
             "type": [
               "integer",
               "null"
@@ -3403,7 +3403,7 @@
             "type": "number"
           },
           "max_ram_gb": {
-            "description": "Memory in GiB. Fractional values up to 32 are supported. Default 4.",
+            "description": "Memory in GiB. Fractional values up to 32 are supported. Default 8.",
             "type": "number"
           },
           "platform": {
@@ -14357,7 +14357,7 @@
     },
     "/v1/sprites/{name}/suspend": {
       "post": {
-        "description": "Saves the Sprite's memory and stops it. Its next start carries on where it was, with the same processes and in-memory state: in seconds on the machine it ran on, which keeps its memory, or, once its memory is saved to storage (after a while, or when Fly needs that machine), on any machine, with a new IP. A suspend that cannot save the memory of a running Sprite warm-stops it instead, as a stop does, and `sprite_stopped` has a `reason`: `ephemeral_disk`, `network_policy` (a Sprite with a network policy cannot suspend), `memory_too_large` (a Sprite with more than 16 GiB of memory cannot suspend), or `suspend_failed`, after which the Sprite may be stopped rather than warm. Suspending a warm or stopped Sprite leaves it as it is (`reason: not_running`), and a suspended one stays suspended. Changing a suspended Sprite's CPUs or memory, or giving it a network policy, discards its saved memory. Takes a stop's `wake_after_ms`, `shutdown_timeout_ms`, and `force` (a forced suspend is a cold stop). Streams `sprite_status` lines, then `sprite_stopped`.",
+        "description": "Saves the Sprite's memory and stops it. Its next start carries on where it was, with the same processes and in-memory state: in seconds on the machine it ran on, which keeps its memory, or, once its memory is saved to storage (after a while, or when Fly needs that machine), on any machine, with a new IP. A suspend that cannot save the memory of a running Sprite warm-stops it instead, as a stop does, and `sprite_stopped` has a `reason`: `ephemeral_disk`, `network_policy` (some Sprites with a network policy cannot suspend), `memory_too_large` (a Sprite with more than 16 GiB of memory cannot suspend), or `suspend_failed`, after which the Sprite may be stopped rather than warm. Suspending a warm or stopped Sprite leaves it as it is (`reason: not_running`), and a suspended one stays suspended. Changing a suspended Sprite's CPUs or memory, or giving it a network policy, discards its saved memory. Takes a stop's `wake_after_ms`, `shutdown_timeout_ms`, and `force` (a forced suspend is a cold stop). Streams `sprite_status` lines, then `sprite_stopped`.",
         "operationId": "suspend_sprite",
         "parameters": [
           {
