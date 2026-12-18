@@ -18,12 +18,12 @@ The orchestrator is one always-on Fly Machine. It watches the outpost's queue an
 1. Claims the session.
 2. Forks a Sprite named `outpost-<session id>` from a checkpoint of a template Sprite. The template already holds the Devin worker and anything you add with `TEMPLATE_SETUP`, so a new session is ready in seconds.
 3. Maps the session's network policy onto the Sprite's [network policy](/concepts/networking).
-4. Runs Devin's worker as a [service](/concepts/services) in the Sprite. The worker opens one outbound connection to Devin; nothing connects inbound.
+4. Runs Devin's worker as a [service](/sprites-2/service-urls) in the Sprite. The worker opens one outbound connection to Devin; nothing connects inbound.
 
 | Devin session | Sprite |
 |---|---|
 | Starts | Forked from the template |
-| Sleeps (suspended) | Worker service removed; the Sprite [pauses](/concepts/lifecycle) with its disk |
+| Sleeps (suspended) | Worker service removed; the Sprite [pauses](/sprites-2/sleep-and-wake) with its disk |
 | Resumes | Same Sprite wakes, worker starts again |
 | Terminated | Sprite deleted |
 
@@ -128,7 +128,7 @@ mkdir -p ~/outpost && cd ~/outpost
 devin worker start --outpost=my-sprite
 ```
 
-Run the worker as a [service](/concepts/services) so it survives the console session, and hold the Sprite awake while it serves with `sprite-env keep-awake`. Sprites 2 has no Tasks API.
+Run the worker as a [service](/sprites-2/service-urls) so it survives the console session, and hold the Sprite awake while it serves with `sprite-env keep-awake`. Sprites 2 has no Tasks API.
 
 ## Limitations
 
@@ -158,7 +158,7 @@ Run the worker as a [service](/concepts/services) so it survives the console ses
   <Card title="Sprites 2" icon="sparkles" href="/sprites-2/overview">
   Forking, limits and how to get access
 </Card>
-  <Card title="Lifecycle and Persistence" icon="layers" href="/concepts/lifecycle">
+  <Card title="Sleep and wake" icon="layers" href="/sprites-2/sleep-and-wake">
   How a Sprite pauses, wakes, and keeps its filesystem
 </Card>
 </CardGroup>
