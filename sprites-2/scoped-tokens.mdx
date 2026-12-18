@@ -4,7 +4,7 @@ sidebarTitle: "Scoped tokens"
 description: "Mint a narrow, short-lived token for each agent from one organization token, and revoke any of them on its own."
 ---
 
-{/* Ported from s2docs content/features/per-agent-tokens.md (Kate, 29 Oct). Re-tested 16 Dec on a Sprites 2 org from a dashboard token: the agent example, root and child minting, the orchestrator rules, revoking, attenuate and most of the errors table. Not tested: the services and connectors limits, the proxy action, the usage query and the token expired error. sprites-api#2855 (merged 17 Dec, not yet released) makes an expiring token get 403 on creating a root; add it to the errors table once it's live. */}
+{/* Ported from s2docs content/features/per-agent-tokens.md (Kate, 29 Oct). Re-tested 16 Dec on a Sprites 2 org from a dashboard token: the agent example, root and child minting, the orchestrator rules, revoking, attenuate and most of the errors table. Not tested: the services and connectors limits, the proxy action, the usage query and the token expired error. sprites-api#2855 (released in 2.0.6, 17 Dec) makes an expiring token get 403 on creating a root; the message is from that PR, not tested live. */}
 
 Giving every agent your organization's full-access token is risky: any one of them could stop, delete or read every Sprite you own. Instead, keep one powerful token and mint a separate child token from it for each agent, CI job or customer.
 
@@ -281,6 +281,7 @@ Without a macaroon library, `POST /tokens/attenuate` makes the same kind of copy
 | 400 | `unknown action "..."` or `unknown sprite "..."` | A typo in an action, or a Sprite in `sprites` that doesn't exist. |
 | 403 | `token does not allow this request: token_mint_ttl` | The parent has no `mint_ttl`, or `ttl` is longer than it. |
 | 403 | `a token with a create limit cannot mint children` | The parent has `max_sprites`. |
+| 403 | `a time-limited token cannot create a new root token; mint a child token with a ttl instead` | You asked for a root token, with no `ttl`, using a token that expires. Use a root token that doesn't expire. |
 | 403 | `token does not allow this request: sprite_create_limit` | The token has already created its `max_sprites`. |
 | 403 | `this token cannot choose sprite labels` | A token with a `labels` limit tried to create a Sprite. |
 | 403 | `token does not allow this request: sprite_name_prefix` | The Sprite name doesn't start with the token's prefix. |

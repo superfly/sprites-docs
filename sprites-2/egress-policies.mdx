@@ -152,7 +152,7 @@ Only DNS (port 53), HTTP (80) and HTTPS (443) go through the policy proxy. Every
 ```
 
 `address` takes a public IPv4 address, a CIDR or a DNS name. `protocol` is `tcp` or `udp` with a `port` (not 53), or `icmp` without one.
-{/* 16 Dec: tested on a Sprites 2 org. Without a rule, TCP to 1.1.1.1:853 and ping were blocked; a tcp rule opened 853 and an icmp rule allowed ping. udp port 53 returned 400 invalid_policy_port over HTTP but internal_error over SSH; fixed in sprites-api#2964 (merged 17 Dec, not yet released). */}
+{/* 16 Dec: tested on a Sprites 2 org. Without a rule, TCP to 1.1.1.1:853 and ping were blocked; a tcp rule opened 853 and an icmp rule allowed ping. udp port 53 returned 400 invalid_policy_port over HTTP but internal_error over SSH; sprites-api#2964 (released in 2.0.6, 17 Dec) gives SSH its own error code too. */}
 
 <Warning>
 Address rule traffic goes out uninspected, bypassing domain and path rules, even on ports 80 and 443. A name on a shared CDN or cloud load balancer opens that address, and every service behind it, on that protocol and port.
@@ -164,7 +164,7 @@ When a Sprite has rules, its HTTPS traffic is decrypted and re-signed with a cer
 
 - `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO`, `PIP_CERT`, `AWS_CA_BUNDLE` and `CARGO_HTTP_CAINFO` point to `/.fly/run/egress/ca-bundle.pem`: the system CAs plus the Sprite's.
 - `NODE_EXTRA_CA_CERTS` points to `/.fly/run/egress/extra-ca.pem`.
-{/* 16 Dec: tested on a Sprites 2 org. NODE_EXTRA_CA_CERTS was /.fly/run/egress/extra-ca.pem, not egress-ca.pem as the SSH docs said; sprites-api#2964 corrects them. The directory also holds egress-ca.pem, system-ca-bundle.pem, system-certs and truststore.p12. */}
+{/* 16 Dec: tested on a Sprites 2 org. NODE_EXTRA_CA_CERTS was /.fly/run/egress/extra-ca.pem, not egress-ca.pem as the SSH docs said; sprites-api#2964 corrected them (released in 2.0.6). The directory also holds egress-ca.pem, system-ca-bundle.pem, system-certs and truststore.p12. */}
 
 Most tools work without changes. Clients with their own trust store, such as a Java keystore or NSS, need `egress-ca.pem` imported. A cold start or host move brings a new CA. The files and variables follow it, but anything you imported by hand must be imported again.
 
