@@ -18,7 +18,7 @@ These docs describe Sprites 2, the current version. If your organization still c
 
 | Feature | Serverless Functions | Sprites |
 |---------|----------------------|---------|
-| **State** | Ephemeral | **Persistent**: files survive every sleep, and a suspended Sprite keeps its processes |
+| **State** | Ephemeral | **Persistent**: files survive sleep on the default durable disk, and a suspended Sprite keeps its processes |
 | **Filesystem** | Read-only or temporary | **Durable disk** up to 1 TB that you can checkpoint and fork |
 | **Startup** | Cold starts | **Wakes on demand** when a request, command or schedule arrives |
 | **Billing** | Per-invocation | **Per-second**: a sleeping Sprite costs only its stored data |
@@ -43,7 +43,7 @@ A Sprite sleeps when nothing has used it for its idle timeout, 30 seconds by def
 
 ### Persistence, checkpoints and forks
 
-Every Sprite has a durable root disk that keeps your OS changes, installed software and data across every sleep. Checkpoint a Sprite to save its disk, restore it later, or fork the checkpoint into many independent Sprites. See [Forking and templates](/sprites-2/forking).
+By default, a Sprite has a durable root disk that keeps your OS changes, installed software and data across every sleep. Checkpoint a Sprite to save its disk, restore it later, or fork the checkpoint into many independent Sprites. For scratch work, a Sprite can use an ephemeral disk instead, which resets on every cold start and can't be checkpointed. See [Forking and templates](/sprites-2/forking).
 
 ### HTTP access
 
