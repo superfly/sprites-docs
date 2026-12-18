@@ -3,11 +3,24 @@ title: "Sprites 2 API overview"
 sidebarTitle: "Overview"
 ---
 
-This section is the Sprites API reference, generated from the Sprites OpenAPI specification. For guides and worked examples, see [Working with Sprites](/working-with-sprites).
+This section is the Sprites 2 API reference, generated from the Sprites OpenAPI specification. For guides and worked examples, see [Get started with Sprites 2](/sprites-2/getting-started).
 
 ## Requests
 
 All requests are made against `https://api.sprites.dev` with the `Sprites-Api-Version: 2026-12-01` header.
+
+```bash
+curl -sS "https://api.sprites.dev/v1/sprites" \
+  -H "Authorization: Bearer $SPRITES_TOKEN" \
+  -H "Sprites-Api-Version: 2026-12-01"
+```
+
+## Versions and the `/v1` in paths
+
+Every path starts with `/v1`, in Sprites 1 and Sprites 2 alike. It's part of the path and doesn't mean Sprites 1. The `Sprites-Api-Version` header picks the version.
+
+Without the header, a request uses the [Sprites 1 API](/api), even for a Sprites 2 Sprite. Its responses have a different shape, and Sprites 1 operations that Sprites 2 doesn't have, such as `fs/read` and `fs/list`, return `409` with the code `unsupported_on_sprites_2`. Send the header with every request, including from scripts and coding agents that learned the API from older examples.
+{/* sprites-api lib/sprites_web/endpoint.ex router/1: no Sprites-Api-Version or Sprites-Api-Beta header routes to SpritesWeb.Router (2026-01-09). Checked 18 Dec with a Sprites 2 org token: GET /v1/sprites without the header answers {"data": [...]}, with it {"sprites": [...]}. 409 unsupported_on_sprites_2: sprites-api#2672. */}
 
 ## Authentication
 
