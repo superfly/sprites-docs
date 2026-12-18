@@ -142,4 +142,3 @@ An ephemeral fork keeps the state it was forked from for as long as the fork exi
 - The disk size can grow but not shrink. An ephemeral disk stays at most 100 GB.
 - A Sprite with an ephemeral disk can't be checkpointed, restored or forked. These requests fail with `ephemeral_disk` (HTTP 409), and its checkpoint list is empty.
 
-{/* Dropped from the source: "An SBD-runtime Sprite can't be the source of an ephemeral fork." SBD is a provider runtime that isn't documented for the beta. Restore if it becomes user-facing. */}

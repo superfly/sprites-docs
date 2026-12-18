@@ -4,7 +4,7 @@ sidebarTitle: "Scoped tokens"
 description: "Mint a narrow, short-lived token for each agent from one organization token, and revoke any of them on its own."
 ---
 
-{/* Ported from s2docs content/features/per-agent-tokens.md (Kate, 29 Oct). Re-tested 16 Dec on a Sprites 2 org from a dashboard token: the agent example, root and child minting, the orchestrator rules, revoking, attenuate and most of the errors table. Not tested: the services and connectors limits, the proxy action, the usage query and the token expired error. sprites-api#2855 (released in 2.0.6, 17 Dec) makes an expiring token get 403 on creating a root; the message is from that PR, not tested live. */}
+{/* Ported from s2docs content/features/per-agent-tokens.md (Kate, 29 Oct). Re-tested 16 Dec on a Sprites 2 org from a dashboard token: the agent example, root and child minting, the orchestrator rules, revoking, attenuate and most of the errors table. Not tested: the services and connectors limits, the proxy action, and the usage query. sprites-api#2855 (released in 2.0.6, 17 Dec) makes an expiring token get 403 on creating a root. 18 Dec (jphenow): that message, token expired, resource_unspecified and ttl-only children revoking root tokens all tested live. */}
 
 Giving every agent your organization's full-access token is risky: any one of them could stop, delete or read every Sprite you own. Instead, keep one powerful token and mint a separate child token from it for each agent, CI job or customer.
 
@@ -232,7 +232,7 @@ The rules:
 
 ## Revoke tokens
 
-There are two ways to revoke, and both need a token that may administer the organization, such as your dashboard token. A child narrowed with `sprites`, `name_prefix`, `labels`, `services`, `connectors` or `privileges` can't revoke tokens, list them or create root tokens. A child limited only by its `ttl` can list tokens.
+There are two ways to revoke, and both need a token that may administer the organization, such as your dashboard token. A child narrowed with `sprites`, `name_prefix`, `labels`, `services`, `connectors` or `privileges` can't revoke tokens, list them or create root tokens. A child limited only by its `ttl` (or `mint_ttl` or `max_sprites`) can list and revoke any token in the organization, root tokens included, so narrow every child you hand to an agent.
 
 **Revoke one child.** Delete it by its `id`, or send its token value. Its parent and its siblings keep working, and any children it minted are revoked with it:
 
@@ -280,8 +280,9 @@ Without a macaroon library, `POST /tokens/attenuate` makes the same kind of copy
 | 400 | `ttl must be a positive number of seconds, at most a year` | `ttl` is missing or too long. Any narrowing field, such as `name_prefix` or `sprites`, makes the request a child request, which needs `ttl`. |
 | 400 | `the child token would allow more than its parent (...)` | You asked for something the parent token doesn't have. |
 | 400 | `unknown action "..."` or `unknown sprite "..."` | A typo in an action, or a Sprite in `sprites` that doesn't exist. |
-| 403 | `token does not allow this request: token_mint_ttl` | The parent has no `mint_ttl`, or `ttl` is longer than it, or a child token asked for a root token. |
-| 403 | `a token with a create limit cannot mint children` | The parent has `max_sprites`. |
+| 403 | `token does not allow this request: token_mint_ttl` | The parent has no `mint_ttl`, or `ttl` is longer than it, or a child limited only by `ttl` or `mint_ttl` asked for a root token. |
+| 403 | `token does not allow this request: resource_unspecified` | A narrowed child, such as one with `sprites`, tried an organization action: listing or revoking tokens, or creating a root token. |
+| 403 | `a token with a create limit cannot mint children: each would get the limit anew` | The parent has `max_sprites`. |
 | 403 | `a time-limited token cannot create a new root token; mint a child token with a ttl instead` | You asked for a root token, with no `ttl`, using a root token that has an expiry, such as a dashboard token created with one. Use a root token without an expiry. |
 | 403 | `token does not allow this request: sprite_create_limit` | The token has already created its `max_sprites`. |
 | 403 | `this token cannot choose sprite labels` | A token with a `labels` limit tried to create a Sprite. |
