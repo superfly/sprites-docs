@@ -17,7 +17,7 @@ The orchestrator is one always-on Fly Machine. It watches the outpost's queue an
 
 1. Claims the session.
 2. Forks a Sprite named `outpost-<session id>` from a checkpoint of a template Sprite. The template already holds the Devin worker and anything you add with `TEMPLATE_SETUP`, so a new session is ready in seconds.
-3. Maps the session's network policy onto the Sprite's [network policy](/concepts/networking).
+3. Maps the session's network policy onto the Sprite's [network policy](/sprites-1/concepts/networking).
 4. Runs Devin's worker as a [service](/sprites-2/service-urls) in the Sprite. The worker opens one outbound connection to Devin; nothing connects inbound.
 
 | Devin session | Sprite |

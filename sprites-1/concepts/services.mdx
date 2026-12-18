@@ -1,6 +1,7 @@
 ---
 title: Services
 description: "Create Sprite services with sprite-env so processes start at boot, restart on crash and wake on requests via --http-port. Covers logs and dependencies."
+noindex: true
 ---
 
 import Sprites1Legacy from '/snippets/sprites-1-legacy.mdx';
@@ -20,7 +21,7 @@ What happens to a service depends on how the Sprite went down and how it came ba
 - **Crash.** A service process that exits on its own gets restarted by the runtime.
 - **Stop.** A service you stop explicitly stays stopped until you start it again.
 
-Services don't keep a Sprite from pausing. A Sprite with ten services defined still pauses when it goes idle; the services come back on the next wake. A service that's actively handling HTTP requests counts as activity, the same as any other traffic, but a quiet one doesn't hold the Sprite in an active state. If you need a Sprite to stay up while work finishes, that's a job for the [Tasks API](/keeping-sprites-running), not a service.
+Services don't keep a Sprite from pausing. A Sprite with ten services defined still pauses when it goes idle; the services come back on the next wake. A service that's actively handling HTTP requests counts as activity, the same as any other traffic, but a quiet one doesn't hold the Sprite in an active state. If you need a Sprite to stay up while work finishes, that's a job for the [Tasks API](/sprites-1/keeping-sprites-running), not a service.
 
 ## Create a service
 
@@ -74,7 +75,7 @@ Combined with wake-on-request, this gives you a server that costs nothing while 
 sprite-env services create web --cmd python3 --args "-m,http.server,3000" --http-port 3000
 ```
 
-The Sprite's URL requires authentication by default. See [Working with Sprites](/working-with-sprites#networking-urls-and-port-forwarding) for URL auth modes and testing from outside the Sprite.
+The Sprite's URL requires authentication by default. See [Working with Sprites](/sprites-1/working-with-sprites#networking-urls-and-port-forwarding) for URL auth modes and testing from outside the Sprite.
 
 <Warning>
 **HTTP services can become public**
@@ -164,7 +165,7 @@ There are three ways to run something in a Sprite, and they solve different prob
 | Keeps the Sprite in an active state | Only while handling traffic | Yes, while producing output | Yes, until it expires |
 | Best for | Servers, databases, daemons | Interactive work, builds, debugging | Holding the Sprite up while an agent or worker finishes |
 
-They compose. A common pattern for background agents: a service launches the agent at boot, the agent registers a task while it works, the task expires when the work is done, and the Sprite pauses until something needs it again. See [Keeping a Sprite Running](/keeping-sprites-running) for the task side of that pattern.
+They compose. A common pattern for background agents: a service launches the agent at boot, the agent registers a task while it works, the task expires when the work is done, and the Sprite pauses until something needs it again. See [Keeping a Sprite Running](/sprites-1/keeping-sprites-running) for the task side of that pattern.
 
 ## Troubleshooting
 
@@ -204,13 +205,13 @@ Everything on this page uses the in-Sprite CLI. The same operations are availabl
 ## Related documentation
 
 <CardGroup cols={2}>
-  <Card title="Keeping a Sprite Running" icon="layer" href="/keeping-sprites-running">
+  <Card title="Keeping a Sprite Running" icon="layer" href="/sprites-1/keeping-sprites-running">
   Use the Tasks API to hold a Sprite open while work finishes
 </Card>
-  <Card title="Working with Sprites" icon="terminal" href="/working-with-sprites">
+  <Card title="Working with Sprites" icon="terminal" href="/sprites-1/working-with-sprites">
   Lifecycle, networking, and URL authentication
 </Card>
-  <Card title="CLI Commands" icon="terminal" href="/cli/commands">
+  <Card title="CLI Commands" icon="terminal" href="/sprites-1/cli/commands">
   The full sprite CLI reference
 </Card>
 </CardGroup>

@@ -1,36 +1,29 @@
 ---
 title: Sprites Overview
 sidebarTitle: "Introduction"
-description: "Sprites are persistent, hardware-isolated Linux VMs on Fly.io for AI agents, dev environments and untrusted code, billed by the second and free when idle."
+description: "Sprites are persistent, hardware-isolated Linux VMs on Fly.io for AI agents, dev environments and untrusted code, billed by the second and asleep when idle."
 ---
 
 <Frame>![Floating islands enclosed in bubbles, each containing its own isolated world with a server, mountains, and palm trees](/images/sprites.png)</Frame>
 
-Running arbitrary code safely is hard. You need strong isolation, persistent state between runs, and fast startup times—without the complexity of managing infrastructure yourself.
+Running arbitrary code safely is hard. You need strong isolation, persistent state between runs, and fast startup times, without the complexity of managing infrastructure yourself.
 
-Sprites are persistent, hardware-isolated Linux environments for running arbitrary code. It's like having a small, stateful computer you can spin up on demand. Unlike serverless functions, Sprites keep their filesystem and memory between runs. They're useful for things like AI agents, persistent development environments, or user-submitted code.
+Sprites are persistent, hardware-isolated Linux environments for running arbitrary code. It's like having a small, stateful computer you can spin up on demand. Unlike serverless functions, Sprites keep their filesystem between runs, and a sleeping Sprite can keep its running processes too. They're useful for things like AI agents, persistent development environments, or user-submitted code.
 
-<Frame caption="Watch: A 3-minute introduction to Sprites—see how to create, execute commands, and manage persistent environments.">
-  <iframe
-    src="https://www.youtube-nocookie.com/embed/7BfTLlwO4hw?si=GQunJ-L-RZvTYau5"
-    title="YouTube video player"
-    frameborder="0"
-    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-    referrerpolicy="strict-origin-when-cross-origin"
-    allowfullscreen
-  ></iframe>
-</Frame>
+<Note>
+These docs describe Sprites 2, the current version. If your organization still creates Sprites on Sprites 1, its docs are under **Sprites 1 (legacy)**, and [Move from Sprites 1](/sprites-2/move-from-sprites-1) covers the switch.
+</Note>
 
 ## What makes Sprites different?
 
 | Feature | Serverless Functions | Sprites |
 |---------|----------------------|---------|
-| **State** | Ephemeral | **Persistent** ✓ |
-| **Filesystem** | Read-only or temporary | **Full ext4** ✓ — persists between runs |
-| **Startup** | Cold starts (100ms–seconds) | **Instant** ✓ — wake from hibernation |
-| **Billing** | Per-invocation | **Per-second** ✓ — compute free when idle |
-| **Environment** | Fixed container image | **Full Linux** ✓ — install any tools |
-| **Isolation** | Container-level | **Hardware-level** ✓ — dedicated microVM |
+| **State** | Ephemeral | **Persistent**: files survive every sleep, and a suspended Sprite keeps its processes |
+| **Filesystem** | Read-only or temporary | **Durable disk** up to 1 TB that you can checkpoint and fork |
+| **Startup** | Cold starts | **Wakes on demand** when a request, command or schedule arrives |
+| **Billing** | Per-invocation | **Per-second**: a sleeping Sprite costs only its stored data |
+| **Environment** | Fixed container image | **Full Linux**: the base image or your own container image |
+| **Isolation** | Container-level | **Hardware-level**: a dedicated microVM |
 
 ## Use Cases
 
@@ -44,17 +37,22 @@ Sprites are ideal for:
 
 ## Core Concepts
 
-### Persistence
+### Sleep and wake
 
-Every Sprite has a persistent, standard ext4 filesystem. During execution, data is written to fast NVMe storage. When the Sprite goes idle, that data is backed up to durable object storage and automatically restored when it wakes up.
+A Sprite sleeps when nothing has used it for its idle timeout, 30 seconds by default. By default it's suspended, with its processes saved along with their memory. The next request, command or scheduled automation wakes it. You can also keep a Sprite always on. See [How Sprites sleep and wake](/sprites-2/sleep-and-wake).
 
-### Automatic Idle Behavior
+### Persistence, checkpoints and forks
 
-Sprites become `warm` immediately when idle, and may eventually go `cold`. While idle, there are no compute charges and your full filesystem is preserved. The Sprite wakes on the next request—`warm` Sprites resume quickly, `cold` Sprites take a bit longer.
+Every Sprite has a durable root disk that keeps your OS changes, installed software and data across every sleep. Checkpoint a Sprite to save its disk, restore it later, or fork the checkpoint into many independent Sprites. See [Forking and templates](/sprites-2/forking).
 
-### HTTP Access
+### HTTP access
 
-Every Sprite gets a unique URL, making it easy to expose web services or APIs running inside, without a lot of extra setup.
+Each named service in a Sprite can have its own public or private URL, and Sprites can reach each other's services through grants you create. See [Per-service URLs](/sprites-2/service-urls) and [Internal network](/sprites-2/internal-network).
+
+### Ways to control Sprites
+
+Use `fly sprites` in [flyctl](https://fly.io/docs/flyctl/install/), plain SSH to `my-org@sprites.dev` with nothing to install, the HTTP API, or the Go, JavaScript, Python and Elixir SDKs. API requests take the `Sprites-Api-Version: 2026-12-01` header. Without it, they get the Sprites 1 API. See the [Sprites 2 API overview](/api/2026-12-01).
+{/* The sprite CLI is Sprites 1 only (sprites-docs#336). API version header: api/2026-12-01/index.mdx. */}
 
 ## Next Steps
 
@@ -65,6 +63,12 @@ Every Sprite gets a unique URL, making it easy to expose web services or APIs ru
   <Card title="Sprites 2 overview" icon="book" href="/sprites-2/overview">
   What's new in Sprites 2, how to get it, and its limits
 </Card>
+  <Card title="Move from Sprites 1" icon="arrow-right" href="/sprites-2/move-from-sprites-1">
+  Copy a Sprite's files to Sprites 2 and set it up again
+</Card>
+  <Card title="Use the SDKs" icon="code" href="/sprites-2/sdks">
+  Which SDK versions work with Sprites 2, and what to use instead of the methods that don't
+</Card>
 </CardGroup>
 
-Using Sprites 1? Its docs are under **Sprites 1 (legacy)**, starting with the [Quickstart](/quickstart).
+Using Sprites 1? Its docs are under **Sprites 1 (legacy)**, starting with the [Sprites 1 quickstart](/sprites-1/quickstart).

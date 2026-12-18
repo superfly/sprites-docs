@@ -1,6 +1,7 @@
 ---
 title: Lifecycle and Persistence
 description: "How a Sprite moves from active to warm to cold, what survives each pause, how NVMe and object storage back its ext4 disk, and Sprites 1's 8 vCPU, 100 GB limits."
+noindex: true
 ---
 
 import Sprites1Legacy from '/snippets/sprites-1-legacy.mdx';
@@ -24,7 +25,7 @@ The difference that matters: a warm wake preserves your running processes, a col
 
 One thing drops either way: open TCP connections do not survive a pause, warm or cold. Clients reconnect on the next request.
 
-For exactly what counts as activity, see [Idle Detection](/working-with-sprites/#idle-detection). If you need a Sprite to stay active while an agent or worker finishes, that's the [Tasks API](/keeping-sprites-running), which holds it in an active state instead of letting it pause.
+For exactly what counts as activity, see [Idle Detection](/sprites-1/working-with-sprites/#idle-detection). If you need a Sprite to stay active while an agent or worker finishes, that's the [Tasks API](/sprites-1/keeping-sprites-running), which holds it in an active state instead of letting it pause.
 
 ## What persists
 
@@ -41,8 +42,8 @@ Install dependencies once and they're there on every wake. But a process you sta
 
 Two things bring processes back:
 
-- [Services](/concepts/services) are processes the runtime owns. It starts them at boot, restarts them on crash, and brings them back after a cold wake. This is how you run a server that needs to answer the request that woke the Sprite.
-- The [Tasks API](/keeping-sprites-running) holds the Sprite active so the current run finishes before it pauses at all.
+- [Services](/sprites-1/concepts/services) are processes the runtime owns. It starts them at boot, restarts them on crash, and brings them back after a cold wake. This is how you run a server that needs to answer the request that woke the Sprite.
+- The [Tasks API](/sprites-1/keeping-sprites-running) holds the Sprite active so the current run finishes before it pauses at all.
 
 ## How persistence works
 
@@ -80,16 +81,16 @@ A Sprite doesn't run with one published RAM figure. Memory is assigned per Sprit
 ## Related documentation
 
 <CardGroup cols={2}>
-  <Card title="Working with Sprites" icon="terminal" href="/working-with-sprites">
+  <Card title="Working with Sprites" icon="terminal" href="/sprites-1/working-with-sprites">
   Interaction modes, idle detection, and the filesystem in practice
 </Card>
-  <Card title="Services" icon="gear" href="/concepts/services">
+  <Card title="Services" icon="gear" href="/sprites-1/concepts/services">
   Processes the runtime restarts on boot, crash, and cold wake
 </Card>
-  <Card title="Keeping a Sprite Running" icon="layer" href="/keeping-sprites-running">
+  <Card title="Keeping a Sprite Running" icon="layer" href="/sprites-1/keeping-sprites-running">
   Hold a Sprite in an active state while work finishes
 </Card>
-  <Card title="Sprite Maintenance" icon="wrench" href="/sprite-maintenance">
+  <Card title="Sprite Maintenance" icon="wrench" href="/sprites-1/sprite-maintenance">
   Keep your Sprites healthy as they sleep, wake, and accumulate state
 </Card>
 </CardGroup>

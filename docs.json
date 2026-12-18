@@ -88,27 +88,27 @@
               {
                 "group": "Getting started",
                 "pages": [
-                  "quickstart",
-                  "working-with-sprites",
-                  "keeping-sprites-running",
-                  "sprite-maintenance"
+                  "sprites-1/quickstart",
+                  "sprites-1/working-with-sprites",
+                  "sprites-1/keeping-sprites-running",
+                  "sprites-1/sprite-maintenance"
                 ]
               },
               {
                 "group": "Concepts",
                 "pages": [
-                  "concepts/checkpoints",
-                  "concepts/lifecycle",
-                  "concepts/networking",
-                  "concepts/services"
+                  "sprites-1/concepts/checkpoints",
+                  "sprites-1/concepts/lifecycle",
+                  "sprites-1/concepts/networking",
+                  "sprites-1/concepts/services"
                 ]
               },
               {
                 "group": "CLI reference",
                 "pages": [
-                  "cli/installation",
-                  "cli/authentication",
-                  "cli/commands"
+                  "sprites-1/cli/installation",
+                  "sprites-1/cli/authentication",
+                  "sprites-1/cli/commands"
                 ]
               }
             ]

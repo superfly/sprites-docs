@@ -2,6 +2,7 @@
 title: "Sprite networking"
 sidebarTitle: "Networking"
 description: "See how traffic reaches a Sprite on Fly.io and how a Sprite reaches out: its HTTPS URL, the port proxy to your laptop, and the network policy for egress."
+noindex: true
 ---
 
 import Sprites1Legacy from '/snippets/sprites-1-legacy.mdx';
@@ -32,9 +33,9 @@ sprite proxy 5432
 | Needs the CLI running | No | Yes |
 | Ports | One (the HTTP service) | As many as you forward |
 
-`sprite proxy` also remaps ports (`sprite proxy 3001:3000`) and tunnels stdin and stdout for things like SSH (`sprite proxy -W :22`). And you often don't reach for it at all: when you run `sprite exec` and your command opens a listening port, the CLI forwards that port to your laptop automatically. For the full command surface and the SSH-over-proxy setup, see [Working with Sprites](/working-with-sprites#networking-urls-and-port-forwarding) and the [CLI Commands reference](/cli/commands#networking).
+`sprite proxy` also remaps ports (`sprite proxy 3001:3000`) and tunnels stdin and stdout for things like SSH (`sprite proxy -W :22`). And you often don't reach for it at all: when you run `sprite exec` and your command opens a listening port, the CLI forwards that port to your laptop automatically. For the full command surface and the SSH-over-proxy setup, see [Working with Sprites](/sprites-1/working-with-sprites#networking-urls-and-port-forwarding) and the [CLI Commands reference](/sprites-1/cli/commands#networking).
 
-The HTTP service the URL routes to, including how it wakes on an incoming request and how to move it off the default port, is covered in [Services](/concepts/services).
+The HTTP service the URL routes to, including how it wakes on an incoming request and how to move it off the default port, is covered in [Services](/sprites-1/concepts/services).
 
 ## URL authentication
 
@@ -97,16 +98,16 @@ That's the shape of networking on Sprites: the URL and proxy control how you rea
 ## Related documentation
 
 <CardGroup cols={2}>
-  <Card title="Working with Sprites" icon="book-open" href="/working-with-sprites#networking-urls-and-port-forwarding">
+  <Card title="Working with Sprites" icon="book-open" href="/sprites-1/working-with-sprites#networking-urls-and-port-forwarding">
   Port forwarding, URL auth, and SSH over the proxy in practice
 </Card>
-  <Card title="Services" icon="gear" href="/concepts/services">
+  <Card title="Services" icon="gear" href="/sprites-1/concepts/services">
   The HTTP service the URL routes to, and waking on a request
 </Card>
   <Card title="Connectors" icon="arrow-up-right" href="/concepts/connectors">
   Reach external APIs with credentials brokered for you
 </Card>
-  <Card title="CLI Commands" icon="terminal" href="/cli/commands#networking">
+  <Card title="CLI Commands" icon="terminal" href="/sprites-1/cli/commands#networking">
   Full reference for the URL and proxy commands
 </Card>
 </CardGroup>

@@ -1,6 +1,7 @@
 ---
 title: Checkpoints
 description: "Snapshot a Sprite's filesystem with sprite checkpoint create, roll back with sprite restore, browse old versions in /.sprite/checkpoints, and prune them."
+noindex: true
 ---
 
 import Sprites1Legacy from '/snippets/sprites-1-legacy.mdx';
@@ -22,7 +23,7 @@ A checkpoint snapshots the writable filesystem overlay: everything you've added 
 | Config files and dotfiles | Open network connections |
 | Databases on disk (SQLite, etc.) | |
 
-This is the same line [Lifecycle and Persistence](/concepts/lifecycle) draws between disk and memory: disk is in the snapshot, memory is not. After a restore, [Services](/concepts/services) come back from their on-disk definitions the way they do after a cold wake. A process you started by hand does not.
+This is the same line [Lifecycle and Persistence](/sprites-1/concepts/lifecycle) draws between disk and memory: disk is in the snapshot, memory is not. After a restore, [Services](/sprites-1/concepts/services) come back from their on-disk definitions the way they do after a cold wake. A process you started by hand does not.
 
 ## Creating a checkpoint
 
@@ -37,7 +38,7 @@ Checkpoint created: v1
 ```
 </CodeGroup>
 
-It runs copy-on-write, so it's fast and doesn't interrupt the Sprite. Work keeps going while the snapshot is taken. IDs are sequential (`v0`, `v1`, `v2`, and so on). For the full command surface, including `list`, `info`, and `delete`, see the [CLI Commands reference](/cli/commands#checkpoints).
+It runs copy-on-write, so it's fast and doesn't interrupt the Sprite. Work keeps going while the snapshot is taken. IDs are sequential (`v0`, `v1`, `v2`, and so on). For the full command surface, including `list`, `info`, and `delete`, see the [CLI Commands reference](/sprites-1/cli/commands#checkpoints).
 
 ## Restoring a checkpoint
 
@@ -131,16 +132,16 @@ A couple of rules worth knowing:
 ## Related documentation
 
 <CardGroup cols={2}>
-  <Card title="CLI Commands" icon="terminal" href="/cli/commands#checkpoints">
+  <Card title="CLI Commands" icon="terminal" href="/sprites-1/cli/commands#checkpoints">
   Full reference for sprite checkpoint create, list, info, delete, and restore
 </Card>
-  <Card title="Lifecycle and Persistence" icon="layer" href="/concepts/lifecycle">
+  <Card title="Lifecycle and Persistence" icon="layer" href="/sprites-1/concepts/lifecycle">
   How automatic persistence keeps your filesystem across pauses
 </Card>
-  <Card title="Services" icon="gear" href="/concepts/services">
+  <Card title="Services" icon="gear" href="/sprites-1/concepts/services">
   Processes the runtime brings back after a restore or cold wake
 </Card>
-  <Card title="Working with Sprites" icon="terminal" href="/working-with-sprites">
+  <Card title="Working with Sprites" icon="terminal" href="/sprites-1/working-with-sprites">
   Interaction modes and the filesystem in practice
 </Card>
 </CardGroup>

@@ -9,9 +9,9 @@ This works on any Cursor plan with Cloud Agents.
 
 ## How it works
 
-Each Cursor machine is one Sprite. On it, a `cursor-worker` [service](/concepts/services) runs the Cursor CLI's worker, which opens a single outbound connection to Cursor. Cursor forwards the agent's tool calls over that connection and the worker executes them in the Sprite's workspace. Nothing connects inbound.
+Each Cursor machine is one Sprite. On it, a `cursor-worker` [service](/sprites-1/concepts/services) runs the Cursor CLI's worker, which opens a single outbound connection to Cursor. Cursor forwards the agent's tool calls over that connection and the worker executes them in the Sprite's workspace. Nothing connects inbound.
 
-While the worker is connected, the service holds the Sprite active through the [Tasks API](/keeping-sprites-running). When no agent has used the machine for 10 minutes, the worker exits, the hold is released, and the Sprite [pauses](/concepts/lifecycle) with its workspace intact. Cursor lists the machine as offline until you start it again.
+While the worker is connected, the service holds the Sprite active through the [Tasks API](/sprites-1/keeping-sprites-running). When no agent has used the machine for 10 minutes, the worker exits, the hold is released, and the Sprite [pauses](/sprites-1/concepts/lifecycle) with its workspace intact. Cursor lists the machine as offline until you start it again.
 
 ## Before you begin
 
@@ -75,7 +75,7 @@ Cursor's `--share-desktop` option lets people watch the agent's desktop, but wit
 
 ## Network access
 
-A worker needs outbound HTTPS to `api2.cursor.sh` and `api2direct.cursor.sh`, plus `cloud-agent-artifacts.s3.us-east-1.amazonaws.com` for artifact uploads. The default Sprite [network policy](/concepts/networking) allows all of these. If you restrict egress, keep those hosts and whatever git hosts, package registries, and internal services your agents need.
+A worker needs outbound HTTPS to `api2.cursor.sh` and `api2direct.cursor.sh`, plus `cloud-agent-artifacts.s3.us-east-1.amazonaws.com` for artifact uploads. The default Sprite [network policy](/sprites-1/concepts/networking) allows all of these. If you restrict egress, keep those hosts and whatever git hosts, package registries, and internal services your agents need.
 
 ## Troubleshooting
 
@@ -94,13 +94,13 @@ A worker needs outbound HTTPS to `api2.cursor.sh` and `api2direct.cursor.sh`, pl
   <Card title="Cursor: Self-Hosted Machines" icon="book-open" href="https://cursor.com/docs/cloud-agent/self-hosted">
   Cursor's reference for My Machines and self-hosted workers
 </Card>
-  <Card title="Services" icon="cog" href="/concepts/services">
+  <Card title="Services" icon="cog" href="/sprites-1/concepts/services">
   Supervised long-running processes inside a Sprite
 </Card>
-  <Card title="Keeping a Sprite running" icon="zap" href="/keeping-sprites-running">
+  <Card title="Keeping a Sprite running" icon="zap" href="/sprites-1/keeping-sprites-running">
   The Tasks API hold the worker uses while it is connected
 </Card>
-  <Card title="Lifecycle and Persistence" icon="layers" href="/concepts/lifecycle">
+  <Card title="Lifecycle and Persistence" icon="layers" href="/sprites-1/concepts/lifecycle">
   How a Sprite pauses, wakes, and keeps its filesystem
 </Card>
 </CardGroup>
