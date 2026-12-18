@@ -346,28 +346,28 @@ export function getDefaultManualSections(): string {
 
 <CardGrid client:load>
   <LinkCard
-    href="/cli/installation"
+    href="/sprites-1/cli/installation"
     title="Installation"
     description="Install the Sprites CLI on your platform"
     icon="rocket"
     client:load
   />
   <LinkCard
-    href="/cli/authentication"
+    href="/sprites-1/cli/authentication"
     title="Authentication"
     description="Set up your Fly.io account and manage tokens"
     icon="settings"
     client:load
   />
   <LinkCard
-    href="/working-with-sprites"
+    href="/sprites-1/working-with-sprites"
     title="Working with Sprites"
     description="Beyond the basics guide"
     icon="book-open"
     client:load
   />
   <LinkCard
-    href="/concepts/checkpoints"
+    href="/sprites-1/concepts/checkpoints"
     title="Checkpoints"
     description="Save and restore sprite state"
     icon="folder"

@@ -67,12 +67,12 @@ export ANTHROPIC_ENVIRONMENT_KEY="sk-ant-oat01-..."
 
 ### Spawn a Sprite per session
 
-The worker creates a Sprite, uploads Anthropic's provider-agnostic runner, installs the SDK, and launches it as a Sprite [service](/concepts/services) rather than a detached `nohup` process. A service is supervised: the Sprite owns it, so it survives beyond the request that created it and is restored on wake, neither of which a process backgrounded inside a single request can be counted on to do. Because a service that exits is otherwise restarted, the one-shot worker stops itself on completion so it is not brought back up.
+The worker creates a Sprite, uploads Anthropic's provider-agnostic runner, installs the SDK, and launches it as a Sprite [service](/sprites-1/concepts/services) rather than a detached `nohup` process. A service is supervised: the Sprite owns it, so it survives beyond the request that created it and is restored on wake, neither of which a process backgrounded inside a single request can be counted on to do. Because a service that exits is otherwise restarted, the one-shot worker stops itself on completion so it is not brought back up.
 
 The `ANTHROPIC_*` variables are written to a file the service sources rather than passed as service arguments, so the environment key never appears in process listings. The service deletes the file right after sourcing it, so the key isn't left on the Sprite's disk.
 
 <Info>
-A service is supervised, but it does not hold the Sprite in an active state: once a session is underway the runner takes no inbound traffic, so a bare service counts as quiet and the [Sprite would pause](/concepts/lifecycle) after a short idle window, stalling a long session mid-turn. That is why the service command registers a [Task](/keeping-sprites-running) and heartbeats it while the runner works: the task holds the Sprite active for the length of the session, and its short expiry is the crash-safety net that lets the Sprite pause again if the runner dies without cleaning up.
+A service is supervised, but it does not hold the Sprite in an active state: once a session is underway the runner takes no inbound traffic, so a bare service counts as quiet and the [Sprite would pause](/sprites-1/concepts/lifecycle) after a short idle window, stalling a long session mid-turn. That is why the service command registers a [Task](/sprites-1/keeping-sprites-running) and heartbeats it while the runner works: the task holds the Sprite active for the length of the session, and its short expiry is the crash-safety net that lets the Sprite pause again if the runner dies without cleaning up.
 </Info>
 
 <CodeGroup>
@@ -501,12 +501,12 @@ await client.beta.sessions.events.send(session.id, {
 The file the agent writes lands on the Sprite's disk, where it persists for the Sprite's lifetime; relative paths resolve to `/workspace`, though an agent given no explicit path may write an absolute one elsewhere. `/workspace` is Anthropic's system default working directory for tool execution, and the runner passes `workdir="/workspace"` to match it, so that workdir is what scopes and permits `/workspace` access. `unrestricted_paths=True` is what additionally lets the file tools reach paths outside the workdir, notably `/mnt/session/outputs`, where Anthropic's harness normally directs final deliverables (here just a directory on the Sprite's disk).
 
 <Info>
-A Sprite proxies a single internal HTTP port to its public URL, has a durable filesystem, and supports [checkpoints](/concepts/checkpoints). Because this flow creates a fresh Sprite per session, the SDK install runs every time. To drop that cost, reuse a pool of prepared Sprites instead of creating one per session, and restore each Sprite's own checkpoint (with the SDK baked in) to reset it between sessions. On the TypeScript worker, the in-Sprite runner can instead be a bundled Node script (the TS SDK's `EnvironmentWorker` has full parity with the Python worker), which removes the pip install and roughly halves cold start, about 10s versus 16s send-to-first-tool in our tests. The cookbook will carry that bundled-runner variant.
+A Sprite proxies a single internal HTTP port to its public URL, has a durable filesystem, and supports [checkpoints](/sprites-1/concepts/checkpoints). Because this flow creates a fresh Sprite per session, the SDK install runs every time. To drop that cost, reuse a pool of prepared Sprites instead of creating one per session, and restore each Sprite's own checkpoint (with the SDK baked in) to reset it between sessions. On the TypeScript worker, the in-Sprite runner can instead be a bundled Node script (the TS SDK's `EnvironmentWorker` has full parity with the Python worker), which removes the pip install and roughly halves cold start, about 10s versus 16s send-to-first-tool in our tests. The cookbook will carry that bundled-runner variant.
 </Info>
 
 ## Clean up
 
-Each session gets its own `claude-agent-*` Sprite, and those Sprites outlive the session. An idle Sprite [pauses](/concepts/lifecycle), which stops compute billing, but its filesystem persists and keeps accruing storage cost until you delete it, so a busy environment builds up a fleet of paused Sprites. Reap each one once its session finishes, on the session-end webhook or with a periodic sweep, by calling [`DELETE /v1/sprites/{name}`](/api/sprites/delete-a-sprite); copy anything you need out of `/workspace` first (for example via the filesystem API), because deleting a Sprite deletes its checkpoints too.
+Each session gets its own `claude-agent-*` Sprite, and those Sprites outlive the session. An idle Sprite [pauses](/sprites-1/concepts/lifecycle), which stops compute billing, but its filesystem persists and keeps accruing storage cost until you delete it, so a busy environment builds up a fleet of paused Sprites. Reap each one once its session finishes, on the session-end webhook or with a periodic sweep, by calling [`DELETE /v1/sprites/{name}`](/api/sprites/delete-a-sprite); copy anything you need out of `/workspace` first (for example via the filesystem API), because deleting a Sprite deletes its checkpoints too.
 
 ## Troubleshooting
 
@@ -524,5 +524,5 @@ Most failures here surface either as a queue that never drains or as a Sprite se
 ## See also
 
 - [Self-hosted sandboxes](https://platform.claude.com/docs/en/managed-agents/self-hosted-sandboxes): Anthropic's reference for the worker contract.
-- [Services](/concepts/services): supervised long-running processes inside a Sprite.
-- [Checkpoints](/concepts/checkpoints): snapshot a prepared Sprite to skip cold-start setup.
+- [Services](/sprites-1/concepts/services): supervised long-running processes inside a Sprite.
+- [Checkpoints](/sprites-1/concepts/checkpoints): snapshot a prepared Sprite to skip cold-start setup.

@@ -5,19 +5,19 @@ description: "Sprites 2 is the next version of Sprites. Learn what's new, how it
 ---
 
 <Note>
-The pages in this section apply only to Sprites 2. The rest of these docs describe Sprites 1.
+This page is about Sprites 2, the current version. The Sprites 1 docs are under **Sprites 1 (legacy)**.
 </Note>
 
 Sprites 2 is a new version of Sprites, rebuilt on new infrastructure. A Sprite is still a persistent Linux environment that sleeps when nothing is using it and wakes when work arrives. Sprites 2 adds per-service URLs, a private network between Sprites, forking from checkpoints, custom container images and finer control over tokens and outbound traffic.
 
 ## What's new in Sprites 2
 
-- **Per-service URLs.** Each named service in a Sprite can get its own public or private URL. Sprites handles the port mapping, so you don't need a reverse proxy. See [Service URLs](/sprites-2/service-urls).
+- **Per-service URLs.** Each named service in a Sprite can get its own public or private URL. Sprites handles the port mapping, so you don't need a reverse proxy. See [Service URLs](/concepts/services).
 - **Internal network.** Sprites can reach each other over HTTP and TCP, but only through grants you set up for each service. See [Internal network](/sprites-2/internal-network).
-- **Forking.** Checkpoint a Sprite once, then fork that checkpoint into many independent Sprites. A fork copies the disk, not memory or running processes. See [Forking](/sprites-2/forking).
-- **Your own container image.** Create a Sprite from any public or private image URL, including images that run systemd, such as NixOS. See [Use your own container image](/sprites-2/getting-started#use-your-own-container-image).
+- **Forking.** Checkpoint a Sprite once, then fork that checkpoint into many independent Sprites. A fork copies the disk, not memory or running processes. See [Forking](/concepts/checkpoints).
+- **Your own container image.** Create a Sprite from any public or private image URL, including images that run systemd, such as NixOS. See [Use your own container image](/quickstart#use-your-own-container-image).
 - **Durable and ephemeral disks.** Keep state on a durable disk that checkpoints and forks, or use an ephemeral disk that resets on every cold start. See [Disks](/sprites-2/disks).
-- **Always-on Sprites.** Turn off auto-sleep so a Sprite keeps running until you stop it. See [Always-on Sprites](/sprites-2/always-on).
+- **Always-on Sprites.** Turn off auto-sleep so a Sprite keeps running until you stop it. See [Always-on Sprites](/keeping-sprites-running).
 - **Scheduled automations.** Wake a Sprite or run a command in it on a schedule. A sleeping Sprite wakes for the run and can go back to sleep afterward. See [Automations](/sprites-2/automations).
 - **SSH control plane.** Manage Sprites with plain SSH, with no CLI to install, and open shells or use SCP, SFTP, rsync and Git with your existing SSH tools. See [SSH](/sprites-2/ssh).
 - **Scoped tokens.** Mint narrower, shorter-lived tokens from an organization token for each agent or customer, and revoke each one on its own. See [Scoped tokens](/sprites-2/scoped-tokens).
@@ -170,6 +170,6 @@ These aren't part of Sprites 2 yet:
 ## Learn more
 
 - Run `ssh docs@sprites.dev` for the full Sprites 2 reference, written for people and agents. You don't need an account.
-- [Get started with Sprites 2](/sprites-2/getting-started) walks you through your first Sprite.
+- [Get started with Sprites 2](/quickstart) walks you through your first Sprite.
 - [Troubleshoot Sprites 2](/sprites-2/troubleshooting) covers common problems and error codes.
 - Report problems through the [Fly.io support portal](https://fly.io/dashboard/support).
