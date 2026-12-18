@@ -32,7 +32,7 @@ The examples use a Sprite named `dev`.
 
 ### Tokens
 
-flyctl uses your Fly.io login, so this section is about the HTTP examples. Use your organization token, or another token with full access to the Sprite. An exec automation's command is returned whole when you read it, and commands can carry secrets, so reading automations needs the same access as changing them.
+flyctl uses `SPRITE_TOKEN` if it's set, and your Fly.io login otherwise, so this section applies to the HTTP examples and to flyctl with a token. Use your organization token, or another token with full access to the Sprite. An exec automation's command is returned whole when you read it, and commands can carry secrets, so reading automations needs the same access as changing them.
 
 A scoped token works if it allows the `automations` action on the Sprite. To create, change or run automations, it also needs `start`, `stop` and `exec`. A token without them gets a `403`:
 

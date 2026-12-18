@@ -109,6 +109,7 @@ curl -sS -X PUT "$API/sprites/dev/fs/write?path=/tmp/app.tar" -H "$AUTH" -H "$AP
 <Note>
 The limit is 16 MiB per file. Use `scp` or `rsync` for anything larger. Files written this way belong to root.
 {/* Root ownership: drop once s2_host#408 deploys, as in troubleshooting.mdx. */}
+{/* flyctl#6157 (merged 18 Dec, not in v0.5.38) pushes larger files in 8 MiB parts. Once a release has it, the 16 MiB limit is the HTTP API's only. */}
 {/* 15 Dec: a 6 MB fs/write returned 200. The beta source said writes over about 4 MiB hit 429 rate_limited; not reproduced. */}
 </Note>
 
@@ -161,7 +162,7 @@ ssh -N -L 8080:127.0.0.1:3000 dev--default--my-org@sprites.dev
 ```
 </CodeGroup>
 
-Now open `http://localhost:8080`. The SSH command uses your SSH key, so there's no API token involved. `fly sprites proxy` uses your Fly.io login, and the Sprite's image needs `bash`.
+Now open `http://localhost:8080`. The SSH command uses your SSH key, so there's no API token involved. `fly sprites proxy` uses `SPRITE_TOKEN` if it's set, or your Fly.io login, and the Sprite's image needs `bash`.
 
 <Note>
 Over SSH, the target must be exactly `127.0.0.1`. `localhost`, other addresses and remote (`-R`) forwarding are refused.

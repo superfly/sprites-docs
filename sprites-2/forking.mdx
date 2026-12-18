@@ -123,7 +123,7 @@ A loop creates a fleet:
 ```bash flyctl
 for i in $(seq -f '%03g' 1 50); do
   fly sprites fork -o my-org template --checkpoint v1 --name "job-$i"
-  sleep 2
+  sleep 6
 done
 ```
 
@@ -131,13 +131,14 @@ done
 for i in $(seq -f '%03g' 1 50); do
   curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
     -d "{\"id\":\"v1\",\"new_sprite_name\":\"job-$i\"}" | tail -n1
-  sleep 2
+  sleep 6
 done
 ```
 </CodeGroup>
 
 <Tip>
-If a fork fails with `fork_source_busy` (409), retry it. For `429` rate limits, wait briefly and retry. flyctl reports these as a `Rate limited` error that says how long to wait. Forks are limited to 30 a minute for each Sprite, so both loops pause between forks.
+If a fork fails with `fork_source_busy` (409), retry it. For `429` rate limits, wait briefly and retry. flyctl reports these as a `Rate limited` error that says how long to wait. Each fork also counts as a Sprite create against your plan's limit, which is 10 a minute on the Free plan, so both loops pause 6 seconds between forks. Forks from one Sprite are also limited to 30 a minute.
+{/* 18 Dec: sprite_forks.ex calls create_prepared_compute, which goes through ProviderOrg.admit_create (a fixed one-minute window); plans.ex gives Initiate 10 a minute, and pre-web#5247 Pay As You Go orgs keep that until backfilled (see overview.mdx Limits). A fork took about 1 s live, so sleep 6 stays under 10 a minute. kcmartin's review of #340. */}
 </Tip>
 
 ### Update the template

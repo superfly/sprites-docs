@@ -120,9 +120,9 @@ A private URL answers only your organization:
   ```
   </CodeGroup>
 
-  Set `auth` in the same request, as these examples do. A request that sets only `private_access` succeeds but changes nothing.
+  Send `auth` with `private_access`, as these examples do. `private_access` on its own doesn't change the setting.
   {/* 16 Dec: jphenow's review of #332, confirmed in Sprites.SpriteUrlAuthorization (private_access defaults to "admins"; "org_users" allows any member) and url_settings.private_access in the 2026-12-01 OpenAPI. No SSH flag found. Not tested as a non-admin. */}
-  {/* 17 Dec (jphenow): PUT {"url_settings":{"private_access":"org_users"}} without auth returned 200 and left private_access "admins"; so did fly v0.5.37 config update --private-access org_users alone. With auth sprite in the same request, both set it. */}
+  {/* 17 Dec (jphenow): PUT {"url_settings":{"private_access":"org_users"}} without auth returned 200 and left private_access "admins"; so did fly v0.5.37 config update --private-access org_users alone. With auth sprite in the same request, both set it. sprites-api#3008 (merged 18 Dec) refuses private_access without auth with 400 invalid_url_settings once it deploys, which also fails flyctl's --private-access on its own. */}
 - From scripts, send an organization token:
 
   ```bash
