@@ -16,7 +16,7 @@ A child token:
 
 If an agent misbehaves or its token leaks, the damage is limited to what that one token allows, for as long as it lives, and you can end it with one call.
 
-The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+The HTTP examples use the variables from [Get started with Sprites 2](/quickstart).
 
 ## Root tokens and child tokens
 
@@ -131,7 +131,7 @@ Every field except `ttl` is optional. Each one you add narrows the child further
 | `name_prefix` | `"agent-7-"` | Sprite names must start with this. Use it to scope a token that creates Sprites. |
 | `max_sprites` | `5` | How many Sprites it may ever create, forks included. Every attempt counts, even one that failed or a Sprite since deleted. |
 | `labels` | `["team-a"]` | Sprites must carry every listed label. A token with this limit can't create Sprites. |
-| `services` | `{"web": [8080]}` | The [service URLs](/sprites-2/service-urls) it may reach, and on which ports. `[]` allows every port. |
+| `services` | `{"web": [8080]}` | The [service URLs](/concepts/services) it may reach, and on which ports. `[]` allows every port. |
 | `connectors` | `{"CONNECTION_ID": []}` | The API gateway connections it may use, and which endpoints. `[]` allows every endpoint. |
 | `privileges` | `["usage.read"]` | Limit it to usage data (`usage.read`) or to reaching web services (`service.proxy`). |
 | `mint_ttl` | `3600` | Let this child mint its own children, each lasting at most this many seconds. The default `0` means it can't mint. |
@@ -154,8 +154,8 @@ These are the actions you can list for each Sprite in `sprites`:
 | `console` | Interactive console sessions |
 | `start`, `stop` | Waking and stopping the Sprite |
 | `destroy` | Deleting the Sprite |
-| `checkpoint`, `restore`, `fork` | [Checkpoints, restores and forks](/sprites-2/forking) |
-| `services` | Managing its [services](/sprites-2/service-urls) |
+| `checkpoint`, `restore`, `fork` | [Checkpoints, restores and forks](/concepts/checkpoints) |
+| `services` | Managing its [services](/concepts/services) |
 | `update` | Changing its network policy. Changing URL settings, labels or config such as CPU, memory and disk also needs organization admin rights, so a child limited to particular Sprites can't change them. |
 | `automations` | Managing its [automations](/sprites-2/automations). Writing one also needs `start`, `stop` and `exec`. |
 | `proxy` | Reaching its web services through its URLs (`read` alone doesn't) |

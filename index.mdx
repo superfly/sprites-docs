@@ -39,15 +39,15 @@ Sprites are ideal for:
 
 ### Sleep and wake
 
-A Sprite sleeps when nothing has used it for its idle timeout, 30 seconds by default. By default it's suspended, with its processes saved along with their memory. The next request, command or scheduled automation wakes it. You can also keep a Sprite always on. See [How Sprites sleep and wake](/sprites-2/sleep-and-wake).
+A Sprite sleeps when nothing has used it for its idle timeout, 30 seconds by default. By default it's suspended, with its processes saved along with their memory. The next request, command or scheduled automation wakes it. You can also keep a Sprite always on. See [How Sprites sleep and wake](/concepts/lifecycle).
 
 ### Persistence, checkpoints and forks
 
-By default, a Sprite has a durable root disk that keeps your OS changes, installed software and data across every sleep. Checkpoint a Sprite to save its disk, restore it later, or fork the checkpoint into many independent Sprites. For scratch work, a Sprite can use an ephemeral disk instead, which resets on every cold start and can't be checkpointed. See [Forking and templates](/sprites-2/forking).
+By default, a Sprite has a durable root disk that keeps your OS changes, installed software and data across every sleep. Checkpoint a Sprite to save its disk, restore it later, or fork the checkpoint into many independent Sprites. For scratch work, a Sprite can use an ephemeral disk instead, which resets on every cold start and can't be checkpointed. See [Forking and templates](/concepts/checkpoints).
 
 ### HTTP access
 
-Each named service in a Sprite can have its own public or private URL, and Sprites can reach each other's services through grants you create. See [Per-service URLs](/sprites-2/service-urls) and [Internal network](/sprites-2/internal-network).
+Each named service in a Sprite can have its own public or private URL, and Sprites can reach each other's services through grants you create. See [Per-service URLs](/concepts/services) and [Internal network](/sprites-2/internal-network).
 
 ### Ways to control Sprites
 
@@ -57,7 +57,7 @@ Use `fly sprites` in [flyctl](https://fly.io/docs/flyctl/install/), plain SSH to
 ## Next Steps
 
 <CardGroup cols={2}>
-  <Card title="Get started with Sprites 2" icon="rocket" href="/sprites-2/getting-started">
+  <Card title="Get started with Sprites 2" icon="rocket" href="/quickstart">
   Create a Sprite, run commands in it and put a web app online
 </Card>
   <Card title="Sprites 2 overview" icon="book" href="/sprites-2/overview">

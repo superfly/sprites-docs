@@ -34,7 +34,7 @@ Over SSH and the HTTP exec API, a command is stopped after 30 seconds by default
 ssh my-org@sprites.dev sprite exec dev --timeout-ms 300000 'npm ci'
 ```
 
-For work that runs longer than 10 minutes, run it as a [service](/sprites-2/getting-started) or keep the Sprite awake, as in the next section.
+For work that runs longer than 10 minutes, run it as a [service](/quickstart) or keep the Sprite awake, as in the next section.
 {/* 11 Dec: tested live over SSH and HTTP (default kills at ~31s; 60000 ran a 35s command). 14 Dec (jphenow): fly v0.5.34 exec ran a 45 s command to completion with no flag; --timeout 10s stopped a 20 s command with exit 124. */}
 
 ## Background work stops or pauses when the Sprite goes idle
@@ -74,7 +74,7 @@ scp big-file.tgz dev--default--my-org@sprites.dev:/tmp/big-file.tgz
 
 ## Binary output is garbled
 
-Over SSH and the HTTP exec API, command output is sent as text. Bytes that aren't valid UTF-8, such as those in an archive or a PDF, are replaced with `�`, and the event has `"lossy": true`. `fly sprites exec` passes output through unchanged. To get exact bytes over HTTP, see [Get binary output from a command](/sprites-2/getting-started#get-binary-output-from-a-command). To copy a binary file, use `fly sprites file pull`, `scp` or SFTP.
+Over SSH and the HTTP exec API, command output is sent as text. Bytes that aren't valid UTF-8, such as those in an archive or a PDF, are replaced with `�`, and the event has `"lossy": true`. `fly sprites exec` passes output through unchanged. To get exact bytes over HTTP, see [Get binary output from a command](/quickstart#get-binary-output-from-a-command). To copy a binary file, use `fly sprites file pull`, `scp` or SFTP.
 {/* 14 Dec (jphenow): fly v0.5.34 exec cat of 5 MB of random bytes arrived with the same sha256. 15 Dec: sprites-api#2735 is live; an HTTP exec that prints byte 0xFF returned U+FFFD with lossy: true and its exit status, and output_encoding base64 returned the exact byte. */}
 
 ## The `sprite` CLI fails
@@ -162,7 +162,7 @@ A delete finishes in the background, usually within a few seconds of reporting s
 
 ## Common error codes
 
-Streamed responses report errors inside the stream, so check the last line. See [Check responses for errors](/sprites-2/getting-started#check-responses-for-errors).
+Streamed responses report errors inside the stream, so check the last line. See [Check responses for errors](/quickstart#check-responses-for-errors).
 
 | Code | What it means | What to do |
 |------|---------------|------------|

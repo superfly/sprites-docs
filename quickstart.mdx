@@ -189,7 +189,7 @@ The examples use `my-org` as the organization slug. Replace it with your Sprites
     sprite-env service register http --port 8080 --protocol http -- python3 -m http.server 8080
     ```
 
-    The Sprite's URL is `https://dev-ORGCODE.sprites.app/`. The next step shows how to see the exact URL. The `http` service also answers at its own service URL, `https://http--dev--default--my-org.sprites.app/`. The URL is private. By default, only organization admins can open it in a browser signed in to Fly.io, and a request with your token gets through too. To let every member of the organization in, see [Per-service URLs](/sprites-2/service-urls).
+    The Sprite's URL is `https://dev-ORGCODE.sprites.app/`. The next step shows how to see the exact URL. The `http` service also answers at its own service URL, `https://http--dev--default--my-org.sprites.app/`. The URL is private. By default, only organization admins can open it in a browser signed in to Fly.io, and a request with your token gets through too. To let every member of the organization in, see [Per-service URLs](/concepts/services).
     {/* 17 Dec: private_access defaults to admins (sprites-docs#335 fixed this in Troubleshooting only). */}
 
     To make it public:

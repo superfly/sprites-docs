@@ -15,8 +15,8 @@ Setup deploys a small dispatcher to one always-on Fly Machine. The dispatcher ru
 
 | Amp thread | Sprite |
 |---|---|
-| Starts on the provider | A Sprite is created and Amp's bootstrap runs as a [service](/sprites-2/service-urls) |
-| Amp pauses the Orb | The dispatcher stops the service and releases the keep-awake hold. The Sprite [sleeps](/sprites-2/sleep-and-wake) once no other work keeps it busy |
+| Starts on the provider | A Sprite is created and Amp's bootstrap runs as a [service](/concepts/services) |
+| Amp pauses the Orb | The dispatcher stops the service and releases the keep-awake hold. The Sprite [sleeps](/concepts/lifecycle) once no other work keeps it busy |
 | Continued | The same Sprite wakes and Amp reconnects |
 | Deleted | The Sprite is deleted |
 
@@ -117,7 +117,7 @@ For setup options and recovery, see the repository's [setup and recovery guide](
   <Card title="Sprites 2" icon="sparkles" href="/sprites-2/overview">
   What's new in Sprites 2 and how to get access
 </Card>
-  <Card title="Sleep and wake" icon="layers" href="/sprites-2/sleep-and-wake">
+  <Card title="Sleep and wake" icon="layers" href="/concepts/lifecycle">
   How a Sprite pauses, wakes, and keeps its filesystem
 </Card>
 </CardGroup>

@@ -9,6 +9,10 @@ description: "Let Sprites sleep between jobs and wake when work arrives. Learn w
 
 {/* TODO(verify): Cut all start and wake timing claims from the source, since we don't publish latency figures: "P99 time from creating a Sprite to doing useful work is 5 seconds or less" (intro and "Good to know"), "Create Sprites in seconds" (summary), the "Time to wake" column in the states table ("About a second" for warm, "A few seconds" for cold), and "Waking from warm takes about a second; from cold, a few seconds." The beta spec's stop and start descriptions also say "about a second" and "a few seconds". */}
 
+<Note>
+Using Sprites 1? See [Lifecycle and Persistence](/sprites-1/concepts/lifecycle).
+</Note>
+
 You don't need to keep Sprites running in case work arrives. A Sprite goes to sleep when nothing is using it, and when a request, command or scheduled job arrives, it wakes up and gets to work. You pay for compute only while work is happening. See [Pricing](/sprites-2/overview#pricing).
 
 ## How a Sprite sleeps and wakes
@@ -60,7 +64,7 @@ Running services, background processes and log streams don't keep a Sprite awake
 
 ## Create, sleep and wake a Sprite
 
-The flyctl examples need [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later. The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+The flyctl examples need [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later. The HTTP examples use the variables from [Get started with Sprites 2](/quickstart).
 
 <Steps>
   <Step title="Create a Sprite">
@@ -176,7 +180,7 @@ curl -sS -X PUT "$API/sprites/api" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
 A change to auto-sleep takes effect right away, even on a running Sprite.
 {/* 15 Dec: tested on a Sprites 2 org. a running Sprite updated with --no-auto-idle stayed running past 50 s; an always-on Sprite updated with --auto-idle suspended within 60 s. No cold start either time. The Sprites team confirmed idle settings apply right away and is correcting the ssh docs. */}
 
-To stop a Sprite from sleeping at all, see [Keep a Sprite always on](/sprites-2/always-on).
+To stop a Sprite from sleeping at all, see [Keep a Sprite always on](/keeping-sprites-running).
 
 ## Stop and start a Sprite yourself
 
@@ -230,7 +234,7 @@ curl -sS -X POST "$API/sprites/api/start" -H "$AUTH" -H "$API_VERSION"
 
 Over SSH and HTTP, a stop streams `sprite_status`, then `sprite_stopped`. In `sprite_stopped`, `status` is `warm_stopped` or `stopped`, and `mode` is `warm` or `cold`. A start streams one or more `sprite_status` events, then `sprite_resumed` (from warm or suspended) or `vm` (from cold).
 
-When a Sprite stops, each [service](/sprites-2/service-urls) gets its stop signal (SIGTERM by default) and up to 10 seconds to exit cleanly. You can raise that to 20 seconds. Other processes get SIGTERM and are killed once the services are done.
+When a Sprite stops, each [service](/concepts/services) gets its stop signal (SIGTERM by default) and up to 10 seconds to exit cleanly. You can raise that to 20 seconds. Other processes get SIGTERM and are killed once the services are done.
 
 ## Hold a Sprite awake for a while
 

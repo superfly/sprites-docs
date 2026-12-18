@@ -7,7 +7,11 @@ description: "Turn off auto-sleep so a Sprite keeps running until you stop it, f
 {/* Ported from s2docs content/features/always-on-compute.md (Kate, 29 Oct). 15 Dec: create with auto-idle off (SSH and HTTP), keep-awake, the 10 s and 24 h idle timeout bounds, leases and stop all tested on a Sprites 2 org. service register syntax matches sprites-api ssh docs MANAGED SERVICES. */}
 {/* 17 Dec (jphenow): every flyctl example on this page run with fly v0.5.37 on a Sprites 2 org. fly sprites keep-awake needs --for or --release, so it can't show a lease; fly sprites config shows auto-idle and idle-timeout instead. */}
 
-Normally a Sprite [goes to sleep when it's idle](/sprites-2/sleep-and-wake). For continuous workloads, such as a queue consumer, a long-running agent or a bot that holds a connection open, you can turn that off. An always-on Sprite keeps running until you stop it.
+<Note>
+Using Sprites 1? See [Keeping a Sprite Running](/sprites-1/keeping-sprites-running).
+</Note>
+
+Normally a Sprite [goes to sleep when it's idle](/concepts/lifecycle). For continuous workloads, such as a queue consumer, a long-running agent or a bot that holds a connection open, you can turn that off. An always-on Sprite keeps running until you stop it.
 
 <Warning>
 An always-on Sprite is running, and billed as running, the whole time. Use it only when you need continuous compute. See [Pricing](/sprites-2/overview#pricing).
@@ -25,7 +29,7 @@ An always-on Sprite is running, and billed as running, the whole time. Use it on
 
 ## Create an always-on Sprite
 
-The flyctl examples need [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later. The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+The flyctl examples need [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later. The HTTP examples use the variables from [Get started with Sprites 2](/quickstart).
 
 <Steps>
   <Step title="Create it with auto-idle off">
@@ -46,7 +50,7 @@ The flyctl examples need [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 o
   </Step>
 
   <Step title="Run your workload as a service">
-    Register it as a [service](/sprites-2/service-urls) so it's supervised and restarted if it crashes. Run this inside the Sprite:
+    Register it as a [service](/concepts/services) so it's supervised and restarted if it crashes. Run this inside the Sprite:
 
     ```bash
     sprite-env service register consumer --restart always \
@@ -155,7 +159,7 @@ Inside the Sprite:
 sprite-env keep-awake --for 15m
 ```
 
-See [Hold a Sprite awake for a while](/sprites-2/sleep-and-wake#hold-a-sprite-awake-for-a-while) for details.
+See [Hold a Sprite awake for a while](/concepts/lifecycle#hold-a-sprite-awake-for-a-while) for details.
 
 ## Production web apps
 

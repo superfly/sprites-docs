@@ -7,6 +7,10 @@ description: "Give each named service in a Sprite its own public or private URL.
 {/* Ported from s2docs content/features/per-service-urls.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
 {/* 17 Dec (jphenow): every flyctl example on this page run with fly v0.5.37 on a Sprites 2 org, with python3 -m http.server in place of npm. --url-auth public opened the short URL (200), --public-service opened the dashboard's (200) while the short URL stayed private (302). The public-internet grant and services restart, stop and start worked too. */}
 
+<Note>
+Using Sprites 1? See [Services](/sprites-1/concepts/services).
+</Note>
+
 Inside a Sprite you register services: long-running processes such as a web app, an admin dashboard, an API or a database. Every HTTP service gets its own URL, and Sprites routes traffic to the right port for you.
 
 - **No reverse proxy.** You don't run nginx or Caddy to map hostnames to ports.
@@ -21,7 +25,7 @@ This example uses a Sprite named `dev` with two services:
 - `http`: the main app, on port 8080. It will be public.
 - `dashboard`: an admin dashboard on port 3000. It will stay private.
 
-The flyctl examples need [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later. The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+The flyctl examples need [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later. The HTTP examples use the variables from [Get started with Sprites 2](/quickstart).
 
 ### Register the services
 

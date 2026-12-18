@@ -39,7 +39,7 @@ You need:
 - Sprites 2 for your organization. See [Get access](/sprites-2/overview#get-access).
 - flyctl v0.5.34 or later (check with `fly version`), logged in with `fly auth login`. Use `fly sprites` for the old Sprite too: once your organization has Sprites 2, the `sprite` CLI can't reach any of its Sprites, including Sprites 1 Sprites.
   {/* Jae, 14 Dec (#fly-sprites): the sprite CLI won't be updated for Sprites 2; an org converted to Sprites 2 needs flyctl even for its Sprites 1 Sprites (Kristin's sprite CLI 2026-12-02 got 401 on a Sprites 1 Sprite in a converted org). */}
-- SSH access to Sprites 2, as in [Get started with Sprites 2](/sprites-2/getting-started).
+- SSH access to Sprites 2, as in [Get started with Sprites 2](/quickstart).
 
 The first time you use an SSH key with Sprites 2, you approve it in your browser. Run `ssh my-org@sprites.dev` once and follow the prompt before you use `scp` or run commands over SSH. Those fail with "Connection closed" until the key is approved.
 {/* 9 Dec: non-interactive SSH with an unapproved key fails fast (sprites-api lib/sprites/ssh/channel.ex pending_auth_fail_fast); its hint says sprites.test instead of sprites.dev. */}
@@ -134,7 +134,7 @@ ssh new--default--my-org@sprites.dev 'sudo apt-get update && sudo apt-get instal
 
 Language runtimes live in a different place. Sprites 1 keeps them under `/.sprite/languages`, and Sprites 2 manages them with mise. A command or script that uses a full path such as `/.sprite/languages/ruby/...` needs to change to the plain command name, such as `ruby` or `bundle`.
 
-If you'd rather start from your own setup, create the Sprite from a [custom image](/sprites-2/getting-started#use-your-own-container-image).
+If you'd rather start from your own setup, create the Sprite from a [custom image](/quickstart#use-your-own-container-image).
 
 ## Create your services again
 
@@ -151,7 +151,7 @@ A new Sprite already has an `http` service with no command. Creating `http` repl
 ssh new--default--my-org@sprites.dev 'sprite-env services list'
 ```
 
-The Sprite's URL is private to your organization until you make it public. See [Get started with Sprites 2](/sprites-2/getting-started) to open it up.
+The Sprite's URL is private to your organization until you make it public. See [Get started with Sprites 2](/quickstart) to open it up.
 
 ## Set the network policy again
 

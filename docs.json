@@ -37,17 +37,17 @@
             "pages": [
               "index",
               "sprites-2/overview",
-              "sprites-2/getting-started",
+              "quickstart",
               "sprites-2/move-from-sprites-1",
               {
                 "group": "Guides",
                 "pages": [
-                  "sprites-2/service-urls",
+                  "concepts/services",
                   "sprites-2/internal-network",
-                  "sprites-2/forking",
+                  "concepts/checkpoints",
                   "sprites-2/disks",
-                  "sprites-2/sleep-and-wake",
-                  "sprites-2/always-on",
+                  "concepts/lifecycle",
+                  "keeping-sprites-running",
                   "sprites-2/ssh",
                   "sprites-2/scoped-tokens",
                   "sprites-2/egress-policies"

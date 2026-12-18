@@ -7,6 +7,10 @@ description: "Build an environment once, checkpoint it, and fork it into as many
 {/* Ported from s2docs content/features/forking-and-templates.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
 {/* 17 Dec (jphenow): every flyctl example on this page run with fly v0.5.37 on a Sprites 2 org. checkpoint create takes no ID (it names them v1, v2, ...), so the flyctl restore uses the printed ID; restore asks for confirmation unless --yes. A fourth fork in about 10 s got "Rate limited. Try again in 3s." flyctl exec has no default time limit, so the setup example has no timeout. */}
 
+<Note>
+Using Sprites 1? See [Checkpoints](/sprites-1/concepts/checkpoints).
+</Note>
+
 A checkpoint saves a Sprite's filesystem and its services at a moment in time. From a checkpoint you can:
 
 - **Restore:** roll the same Sprite back to it.
@@ -40,7 +44,7 @@ A checkpoint captures the filesystem, not memory. Running processes aren't froze
 
 ## Build and use a template
 
-The flyctl examples need [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later. The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+The flyctl examples need [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later. The HTTP examples use the variables from [Get started with Sprites 2](/quickstart).
 
 ### Create the template Sprite
 

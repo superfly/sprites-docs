@@ -20,7 +20,7 @@ Every Sprite has one root disk, and you choose its kind when you create the Spri
 
 See [Pricing](/sprites-2/overview#pricing) for storage rates.
 
-The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+The HTTP examples use the variables from [Get started with Sprites 2](/quickstart).
 
 ## Durable disks
 
@@ -44,7 +44,7 @@ ssh my-org@sprites.dev sprite update api --max-disk-gb 300
 ```
 {/* 16 Dec: tested on a Sprites 2 org. max_disk_gb 100 -> 150 returned 200; df showed 99G until a cold stop and start, then 148G. 150 -> 120 returned 400 disk_size_cannot_shrink (Sprites.Sprite.validate_disk_update). */}
 
-Everything you write is kept across warm stops, cold stops, idle sleep and moves between hosts, and you can [checkpoint and fork](/sprites-2/forking) it.
+Everything you write is kept across warm stops, cold stops, idle sleep and moves between hosts, and you can [checkpoint and fork](/concepts/checkpoints) it.
 
 ## Ephemeral disks
 
