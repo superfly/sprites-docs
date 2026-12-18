@@ -56,7 +56,7 @@ The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2
    </CodeGroup>
 
    <Note>
-   Adding the first rules to a Sprite, or removing all of them, cold-restarts it. Replacing one set of rules with another applies in place, but it closes every proxied connection, including WebSockets and gRPC streams the new rules still allow.
+   Adding the first rules to a Sprite, or removing all of them, cold-restarts it. Replacing one set of rules with another applies in place, but it closes every proxied connection, including WebSockets and gRPC streams the new rules still allow. It also ends connections that an address rule opened. A change the host can't apply in place cold-restarts the Sprite instead.
    </Note>
 
 4. Test it. Check that an allowed domain works (`pypi.org` is in the `defaults` preset) and that anything else is refused:
@@ -132,7 +132,7 @@ For a tight policy, include only the presets you need rather than `defaults`:
 
 ### Method and path rules
 
-You can limit a domain rule to certain HTTP methods (`methods`) or paths (`paths`). `/a/b` matches exactly. `/a/*` matches `/a` and everything under it. This example allows Google APIs except PageSpeed Insights:
+You can limit a domain rule to certain HTTP methods (`methods`) or paths (`paths`). `/a/b` matches exactly, with or without a trailing `/`. `/a/*` matches `/a` and everything under it. This example allows Google APIs except PageSpeed Insights:
 
 ```json
 {"rules": [
@@ -141,7 +141,7 @@ You can limit a domain rule to certain HTTP methods (`methods`) or paths (`paths
 ]}
 ```
 
-Path rules never see the query string. In testing, deny rules matched paths regardless of case, so `/PageSpeedOnline/...` was blocked too. On a host covered by a path rule, ambiguous paths are always refused: paths with `.` or `..` segments, `//`, `;`, `\`, or an encoded `/` or `\`.
+Path rules never see the query string. Allow rules match a path's case exactly, and deny rules ignore case, so `/PageSpeedOnline/...` is blocked too. On a host covered by a path rule, ambiguous paths are always refused: paths with `.` or `..` segments, `//`, `;`, `\`, or an encoded `/` or `\`.
 
 ### Address rules for non-HTTP traffic
 
@@ -162,11 +162,12 @@ Address rule traffic goes out uninspected, bypassing domain and path rules, even
 
 When a Sprite has rules, its HTTPS traffic is decrypted and re-signed with a certificate authority (CA) unique to that Sprite. This is how domain and path rules work for HTTPS. Sprites sets these environment variables for commands, services and shells:
 
-- `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO`, `PIP_CERT`, `AWS_CA_BUNDLE` and `CARGO_HTTP_CAINFO` point to `/.fly/run/egress/ca-bundle.pem`: the system CAs plus the Sprite's.
+- `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO`, `PIP_CERT`, `AWS_CA_BUNDLE`, `CARGO_HTTP_CAINFO` and `GRPC_DEFAULT_SSL_ROOTS_FILE_PATH` point to `/.fly/run/egress/ca-bundle.pem`: the system CAs plus the Sprite's.
 - `NODE_EXTRA_CA_CERTS` points to `/.fly/run/egress/extra-ca.pem`.
+- `JAVA_TOOL_OPTIONS` sets `-Djavax.net.ssl.trustStore=/.fly/run/egress/truststore.p12`, the same certificates as a Java truststore.
 {/* 16 Dec: tested on a Sprites 2 org. NODE_EXTRA_CA_CERTS was /.fly/run/egress/extra-ca.pem, not egress-ca.pem as the SSH docs said; sprites-api#2964 corrected them (released in 2.0.6). The directory also holds egress-ca.pem, system-ca-bundle.pem, system-certs and truststore.p12. */}
 
-Most tools work without changes. Clients with their own trust store, such as a Java keystore or NSS, need `egress-ca.pem` imported. A cold start or host move brings a new CA. The files and variables follow it, but anything you imported by hand must be imported again.
+Most tools work without changes. Java picks up the Sprite's truststore through `JAVA_TOOL_OPTIONS`. Clients with a trust store of their own, such as NSS or a keystore your app names, need `egress-ca.pem` imported. A cold start or host move brings a new CA. The files and variables follow it, but anything you imported by hand must be imported again.
 
 {/* The sudo and package manager certificate trust problem under strict policies was fixed 4 Dec in s2_host#336, so no workaround is documented here. */}
 
