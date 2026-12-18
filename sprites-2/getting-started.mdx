@@ -162,6 +162,7 @@ The examples use `my-org` as the organization slug. Replace it with your Sprites
 
     flyctl and the HTTP API copy files up to 16 MiB, and the copy belongs to root. For larger files, use `scp` or SFTP.
     {/* Root ownership: drop once s2_host#408 deploys, as in troubleshooting.mdx. */}
+    {/* flyctl#6157 (merged 18 Dec, not in v0.5.38) pushes larger files in 8 MiB parts. Drop flyctl from the 16 MiB sentence once a release has it. */}
   </Step>
 
   <Step title="Put a web page online">
@@ -254,6 +255,8 @@ The examples use `my-org` as the organization slug. Replace it with your Sprites
     ```
     </CodeGroup>
 
+    flyctl asks you to confirm. In a script, pass `--yes`.
+
     <Warning>
     Deleting a Sprite is permanent. Take a checkpoint before anything risky.
     </Warning>
@@ -316,6 +319,9 @@ curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"name":"agent","config":{"image_url":"ghcr.io/acme/agent-env:1.4","image_auth":"'"$IMAGE_AUTH"'"}}'
 ```
 </CodeGroup>
+
+With flyctl, you can pass `--image-auth-from-docker` instead of `--image-auth`. It reads the credentials from your Docker login, including credential helpers such as Docker Desktop's.
+{/* 18 Dec: flyctl v0.5.37 createopts.go reads auths.<host>.auth, credHelpers and credsStore; it can't be combined with --image-auth. */}
 
 The credentials are used only to pull the image when the Sprite is created, and are never stored. The pulled image stays private to your organization.
 
