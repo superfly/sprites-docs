@@ -1,28 +1,34 @@
 ---
 title: Perplexity Computer
-description: "Connect a Sprite to Perplexity Computer as a Linux device. Ask Computer to fix a failing test from your browser and review the change on the Sprite over SSH."
+description: "Connect a Sprite to Perplexity Computer, verify the connection, and review file changes in the Sprite console"
 ---
+
+<Info>
+This is an early guide. We tested installing the CLI on a Sprite, starting sign-in, and keeping files across sleep. We haven't yet paired the Sprite in a browser or run a full Perplexity Computer session.
+</Info>
 
 [Perplexity Computer](https://www.perplexity.ai/computer) runs the agent in Perplexity's cloud. When you select a Sprite as the [connected device](https://github.com/perplexityai/perplexity/blob/main/docs/harness/devices.md), Computer runs commands and reads and writes files on the Sprite. You don't need to expose a port or install the Perplexity CLI on your laptop.
 
 ## Before you begin
 
-- Use an SSH client and a [Sprites 2 organization](/sprites-2/getting-started). Replace `my-org` with your organization slug in the SSH commands below.
-- Sign in to Perplexity in your browser with a Pro, Max or Enterprise account that has Computer access and available credits. The [Perplexity CLI](https://github.com/perplexityai/perplexity) uses your account. A Search API key for `pplx` won't work.
+- Install [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later on your laptop and sign in with `fly auth login`. Replace `my-org` with your [Sprites 2 organization](/sprites-2/getting-started)'s slug in the commands below.
+- Sign in to Perplexity in your browser with a Pro, Max or Enterprise account that has Computer access and available credits. The [Perplexity CLI](https://github.com/perplexityai/perplexity) uses your Perplexity account, not a Search API key.
 
 <Warning>
-Use a fresh Sprite. Computer can access [anything the user running the connection can access](https://github.com/perplexityai/perplexity/blob/main/docs/harness/cloud-vs-device.md). The `-C` flag sets the starting folder without restricting file access. If you plan to fork the Sprite, take a checkpoint before signing in or adding secrets.
+Use a fresh Sprite. Computer can access [anything the user running the connection can access](https://github.com/perplexityai/perplexity/blob/main/docs/harness/cloud-vs-device.md). The `-C` flag sets the starting folder without restricting file access.
+
+A fork copies files from its checkpoint, including any saved credentials. If you plan to fork the Sprite, use a checkpoint you took before signing in or adding secrets.
 </Warning>
 
 ## Connect the Sprite
 
 <Steps>
   <Step title="Create a Sprite from your laptop">
-    Create a Sprite named `fly-lab` and open a shell on it. If SSH prints an authorization URL and code, follow those instructions first.
+    Create a Sprite named `fly-lab` and open a shell on it:
 
     ```bash
-    ssh my-org@sprites.dev sprite create fly-lab
-    ssh fly-lab--default--my-org@sprites.dev
+    fly sprites create -o my-org fly-lab --skip-console
+    fly sprites console -o my-org -s fly-lab
     ```
   </Step>
 
@@ -40,7 +46,7 @@ Use a fresh Sprite. Computer can access [anything the user running the connectio
     python3 check.py
     ```
 
-    Expect `AssertionError`. The function converts two hours to 200 minutes. The test expects 120.
+    The test fails with an `AssertionError` because `minutes(2)` returns 200 instead of 120.
   </Step>
 
   <Step title="Sign in on the Sprite">
@@ -64,11 +70,11 @@ Use a fresh Sprite. Computer can access [anything the user running the connectio
     perplexity device status
     ```
 
-    Check that the device is connected. Leave the SSH shell open to keep the Sprite awake while you work in the browser.
+    Check that the device is connected. Leave the console open to keep the Sprite awake while you work in the browser.
   </Step>
 </Steps>
 
-## Verify where Computer runs commands
+## Verify that Computer is using the Sprite
 
 Start a session in [Perplexity Computer](https://www.perplexity.ai/computer) and select `fly-lab` from the device list. If you already use the Perplexity CLI on your laptop, you can instead run `perplexity computer --device fly-lab` there.
 
@@ -76,7 +82,7 @@ Ask Computer:
 
 > Run `pwd` and `sha256sum sprite-check.txt`. Show me both results without editing anything.
 
-Expect `/home/sprite/work` on the default image and the same checksum you saw over SSH. If either differs, check the selected device and starting folder before asking Computer to edit files.
+Expect `/home/sprite/work` on the default image and the same checksum you saw in the Sprite console. If either differs, check the selected device and starting folder before asking Computer to edit files.
 
 ## Fix the test and review the diff
 
@@ -84,7 +90,7 @@ In the same session, ask Computer:
 
 > Run `python3 check.py`. Fix the conversion in `clock.py` for any number of hours. Leave the test unchanged. Run it again and show me the diff. Don't stage or commit anything.
 
-Back in your SSH shell, check the result:
+Back in the Sprite console, check the result:
 
 ```bash
 cd ~/work
@@ -92,31 +98,33 @@ git diff
 python3 check.py && echo PASS
 ```
 
-You should see `hours * 100` change to `hours * 60`, no edits to `check.py`, and `PASS`. The files stay on the Sprite. For a real project, clone your repository there and use Git to move changes back to your laptop.
+Check that `git diff` shows `hours * 100` changed to `hours * 60`, with no changes to `check.py`. The command prints `PASS` if the test succeeds.
+
+Computer edits files on the Sprite without syncing them to your laptop. For a real project, clone your repository on the Sprite and use Git to transfer your changes.
 
 ## Reconnect after sleep
 
-A background connection alone [doesn't keep a Sprite awake](/sprites-2/troubleshooting#background-work-stops-or-pauses-when-the-sprite-goes-idle). To close SSH while Computer finishes a short task, run `sprite-env keep-awake --for 15m` on the Sprite first. Renew the hold before it expires if you need longer. Run `sprite-env keep-awake --release` when you finish.
+A background connection alone [doesn't keep a Sprite awake](/sprites-2/troubleshooting#background-work-stops-or-pauses-when-the-sprite-goes-idle). To close the console while Computer finishes a short task, run `sprite-env keep-awake --for 15m` on the Sprite first. Renew the hold before it expires if you need longer. Run `sprite-env keep-awake --release` when you finish.
 
-To wake the Sprite, reopen the shell from your laptop:
+To wake the Sprite, reopen the console from your laptop:
 
 ```bash
-ssh fly-lab--default--my-org@sprites.dev
+fly sprites console -o my-org -s fly-lab
 ```
 
 Run `perplexity device status` on the Sprite. If the saved connection is offline, try `perplexity device restore`. If you deliberately disconnected with `perplexity device disconnect`, run `perplexity connect --name fly-lab -C "$HOME/work"` again. Check the files before retrying an interrupted task.
 
 ## Remove the device and Sprite
 
-Save any work you want to keep. In the Sprite shell, remove the connection and its saved sign-in, then exit SSH:
+Save any work you want to keep. In the Sprite shell, remove the connection and its saved sign-in, then exit the console:
 
 ```bash
 perplexity device forget
 exit
 ```
 
-On your laptop, delete the demo Sprite and its files:
+On your laptop, delete the demo Sprite:
 
 ```bash
-ssh my-org@sprites.dev sprite delete fly-lab
+fly sprites destroy -o my-org fly-lab
 ```
