@@ -5,6 +5,7 @@ description: "Give each named service in a Sprite its own public or private URL.
 ---
 
 {/* Ported from s2docs content/features/per-service-urls.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+{/* 17 Dec (jphenow): every flyctl example on this page run with fly v0.5.37 on a Sprites 2 org, with python3 -m http.server in place of npm. --url-auth public opened the short URL (200), --public-service opened the dashboard's (200) while the short URL stayed private (302). The public-internet grant and services restart, stop and start worked too. */}
 
 Inside a Sprite you register services: long-running processes such as a web app, an admin dashboard, an API or a database. Every HTTP service gets its own URL, and Sprites routes traffic to the right port for you.
 
@@ -20,11 +21,11 @@ This example uses a Sprite named `dev` with two services:
 - `http`: the main app, on port 8080. It will be public.
 - `dashboard`: an admin dashboard on port 3000. It will stay private.
 
-The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
+The flyctl examples need [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later. The HTTP examples use the variables from [Get started with Sprites 2](/sprites-2/getting-started).
 
 ### Register the services
 
-Inside `dev` (through `ssh dev--default--my-org@sprites.dev`):
+Inside `dev` (through `ssh dev--default--my-org@sprites.dev` or `fly sprites console -o my-org -s dev`):
 
 ```bash
 sprite-env service register http --port 8080 --protocol http -- npm start
@@ -38,6 +39,11 @@ Everything after `--` is the command to run. Your app must listen on the port yo
 You can do the same from outside the Sprite:
 
 <CodeGroup>
+```bash flyctl
+fly sprites services register -o my-org dev dashboard \
+  --port 3000 --protocol http --restart always -- npm run dashboard
+```
+
 ```bash SSH
 ssh my-org@sprites.dev sprite service register dev dashboard \
   --port 3000 --protocol http --restart always -- npm run dashboard
@@ -62,9 +68,13 @@ sprite-env service status http
 sprite-env service logs http
 ```
 
-To see whether a service is listening yet, check from outside the Sprite. The status shows `runtime.ready: true` once the service listens on its port:
+To see whether a service is listening yet, check from outside the Sprite. The status shows `runtime.ready: true` once the service listens on its port. flyctl shows `Ready: true`:
 
 <CodeGroup>
+```bash flyctl
+fly sprites services status -o my-org dev http
+```
+
 ```bash SSH
 ssh my-org@sprites.dev sprite service status dev http
 ```
@@ -83,7 +93,7 @@ https://dev-b35zb.sprites.app/
 https://http--dev--default--my-org.sprites.app/
 ```
 
-Your short URL is the `url` field in `sprite get dev`.
+Your short URL is the `url` field in `sprite get dev`, and `fly sprites url -o my-org dev` prints it.
 
 Any other service answers only at its own long address:
 
@@ -99,11 +109,20 @@ A private URL answers only your organization:
 
 - In a browser, you're sent to sign in. By default, only organization admins get through. To let every member of the organization in, set `private_access` to `org_users`:
 
-  ```bash
+  <CodeGroup>
+  ```bash flyctl
+  fly sprites config update -o my-org dev --url-auth sprite --private-access org_users
+  ```
+
+  ```bash HTTP API
   curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
     -d '{"url_settings":{"auth":"sprite","private_access":"org_users"}}'
   ```
+  </CodeGroup>
+
+  Send `auth` with `private_access`, as these examples do. `private_access` on its own doesn't change the setting.
   {/* 16 Dec: jphenow's review of #332, confirmed in Sprites.SpriteUrlAuthorization (private_access defaults to "admins"; "org_users" allows any member) and url_settings.private_access in the 2026-12-01 OpenAPI. No SSH flag found. Not tested as a non-admin. */}
+  {/* 17 Dec (jphenow): PUT {"url_settings":{"private_access":"org_users"}} without auth returned 200 and left private_access "admins"; so did fly v0.5.37 config update --private-access org_users alone. With auth sprite in the same request, both set it. sprites-api#3008 (merged 18 Dec) refuses private_access without auth with 400 invalid_url_settings once it deploys, which also fails flyctl's --private-access on its own. */}
 - From scripts, send an organization token:
 
   ```bash
@@ -115,6 +134,10 @@ Requests without a valid token are redirected to the sign-in page (`302`). Clien
 ### Make the app public
 
 <CodeGroup>
+```bash flyctl
+fly sprites config update -o my-org dev --url-auth public
+```
+
 ```bash SSH
 ssh my-org@sprites.dev sprite update dev --public
 ```
@@ -129,20 +152,42 @@ The app is now open to the internet. The dashboard is still private. Making `htt
 
 ### Check the settings
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites config -o my-org dev
+```
+
+```bash SSH
 ssh my-org@sprites.dev sprite get dev
 ```
+</CodeGroup>
+
+Over SSH:
 
 ```json
 "url_settings": {"auth": "public",
                  "services": {"dashboard": {"auth": "sprite"}}}
 ```
 
-`auth` is the `http` service. `services` lists every other HTTP service. `public` is open, and `sprite` is private.
+`auth` is the `http` service. `services` lists every other HTTP service. `public` is open, and `sprite` is private. flyctl shows the same settings as `url-auth` and `service-url-auth`, such as `dashboard=sprite`.
 
 ## Switch services between public and private
 
 <CodeGroup>
+```bash flyctl
+# Make the dashboard public too
+fly sprites config update -o my-org dev --public-service dashboard
+
+# Close the dashboard again
+fly sprites config update -o my-org dev --private-service dashboard
+
+# Close the app
+fly sprites config update -o my-org dev --url-auth sprite
+
+# Several at once
+fly sprites config update -o my-org dev --url-auth sprite --public-service dashboard
+```
+
 ```bash SSH
 # Make the dashboard public too
 ssh my-org@sprites.dev sprite update dev --public-service dashboard
@@ -171,19 +216,28 @@ curl -sS -X PUT "$API/sprites/dev" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
 <Note>
 Send `url_settings` in a request of its own, not combined with other updates.
 
-If you set `private_access` to `org_users`, send it again whenever you send `"auth":"sprite"`. Without it, browser access goes back to organization admins only.
+If you set `private_access` to `org_users`, send it again whenever you send `"auth":"sprite"`. Without it, browser access goes back to organization admins only. With flyctl, pass `--private-access org_users` again with `--url-auth sprite`.
 </Note>
 
 ## Keep a service internal
 
 Not every service should be on the internet. A database, cache or internal API can stay private and be reached only by the Sprites you choose, through a [service grant](/sprites-2/internal-network):
 
-```bash
+<CodeGroup>
+```bash flyctl
+# Let Sprites labeled `api` reach the `db` TCP service on Sprites labeled `storage`.
+fly sprites grants create -o my-org api-to-db \
+  --service db \
+  --source-label api --target-label storage
+```
+
+```bash SSH
 # Let Sprites labeled `api` reach the `db` TCP service on Sprites labeled `storage`.
 ssh my-org@sprites.dev "service-grant create api-to-db \
   --scope org --service db \
   --source-label api --target-label storage"
 ```
+</CodeGroup>
 
 Inside a granted Sprite, the service on a Sprite named `storage` is at `db--storage.sprite.internal:5432`, or `http://SERVICE--SPRITE.sprite.internal/` for an HTTP service. This works for both HTTP and TCP services, and needs no public URL.
 
@@ -194,13 +248,17 @@ To choose how a service is reached:
 | Anyone on the internet | Make its URL public |
 | You and your organization | Leave its URL private (the default) |
 | Only specific other Sprites | Leave it private and add a service grant |
-| Only you, from your laptop | [SSH port forwarding](/sprites-2/ssh#port-forwarding) |
+| Only you, from your laptop | `fly sprites proxy` or [SSH port forwarding](/sprites-2/ssh#port-forwarding) |
 
 ## Declare services when you create a Sprite
 
 You can declare service endpoints up front with `NAME:PORT[:http|tcp]`:
 
 <CodeGroup>
+```bash flyctl
+fly sprites create -o my-org storage --service http:8080 --service db:5432:tcp --skip-console
+```
+
 ```bash SSH
 ssh my-org@sprites.dev sprite create storage --service http:8080 --service db:5432:tcp
 ```
@@ -226,6 +284,8 @@ curl -sS -X POST "$API/sprites" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
 | Stop behavior | `--stop-signal`, `--stop-grace-ms` | Signal to send (default `SIGTERM`) and time before the process is killed (default 10000, max 20000). |
 | Description | `--description` | Shown in discovery. Explain the protocol for agents. |
 
+`fly sprites services register` takes the same flags, with these differences: there's no `--argv`, so give the command after `--` or as one shell string with `--cmd`. `--needs` names the services to start first, and `--stop-grace` takes a duration, such as `10s`.
+
 A Sprite can have up to 32 services. Names use lowercase letters, digits and `-`, with no `--` and no `sprite` prefix.
 
 Manage services with:
@@ -234,6 +294,14 @@ Manage services with:
 sprite-env service restart http
 sprite-env service stop http
 sprite-env service start http
+```
+
+From your machine, flyctl does the same:
+
+```bash
+fly sprites services restart -o my-org dev http
+fly sprites services stop -o my-org dev http
+fly sprites services start -o my-org dev http
 ```
 
 ## What callers see while a service starts
@@ -251,7 +319,7 @@ Services start again on every wake. A request to a service that is still startin
 
 ## Things to know about public URLs
 
-- **Only HTTP services can be public.** Making a TCP service public fails with `public_service_not_http`. Reach TCP services from other Sprites through the [internal network](/sprites-2/internal-network), or from your laptop with [SSH port forwarding](/sprites-2/ssh#port-forwarding).
+- **Only HTTP services can be public.** Making a TCP service public fails with `public_service_not_http`. Reach TCP services from other Sprites through the [internal network](/sprites-2/internal-network), or from your laptop with `fly sprites proxy` or [SSH port forwarding](/sprites-2/ssh#port-forwarding).
 - **A service must exist before you make it public.** The setting stays with its name: delete `dashboard` and register it again, and it's public again. Make it private first if it shouldn't be.
 - **Deleting a Sprite closes its URLs.** A new Sprite with the same name starts private.
 - **The platform doesn't sign anyone in on a public URL.** If your app has its own login, it must check callers itself. The caller's `Authorization` header reaches your app, so you can use it for that. The platform removes it if it holds a Sprites or Fly.io token, or if it's sent more than once.
@@ -263,17 +331,26 @@ Services start again on every wake. A request to a service that is still startin
 
 Rather than switching each Sprite, use a grant from the reserved `sprite_public_internet` source. This makes `dashboard` public on every Sprite labeled `public-dashboard`:
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites grants create -o my-org public-dashboards \
+  --service dashboard \
+  --source-label sprite_public_internet \
+  --target-label public-dashboard
+```
+
+```bash SSH
 ssh my-org@sprites.dev "service-grant create public-dashboards \
   --scope org \
   --service dashboard \
   --source-label sprite_public_internet \
   --target-label public-dashboard"
 ```
+</CodeGroup>
 
-A grant opens only the service's long address. For `http`, use `--public` to open the Sprite's short URL.
+A grant opens only the service's long address. For `http`, use `--public`, or `--url-auth public` with flyctl, to open the Sprite's short URL.
 
-The `--public` and `--public-service` switches are grants too, with IDs that start with `url-public-`. They show up in `service-grant list`, but only `sprite update` and `url_settings` change them.
+The `--public` and `--public-service` switches are grants too, with IDs that start with `url-public-`. They show up in `service-grant list` and `fly sprites grants list`, but only `sprite update`, `fly sprites config update` and `url_settings` change them.
 
 ## Run Docker containers
 

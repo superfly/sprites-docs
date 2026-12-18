@@ -8,6 +8,8 @@ description: "Wake a Sprites 2 Sprite or run a command in it on a cron schedule,
 This page applies only to Sprites 2. Automations aren't available in Sprites 1.
 </Note>
 
+{/* 17 Dec (jphenow): every flyctl example on this page run with fly v0.5.37 on a Sprites 2 org: create (wake with a time zone, wake --timeout 1h, exec with --after and --timeout), run, get (last run exit 0), list, pause, resume, update --cron and delete. Changing the time zone with update failed with the same message as the API. */}
+
 An automation runs on a cron schedule and does one thing when it's due: it wakes the Sprite, or it runs a command in it. The Sprite doesn't have to be awake. If it's asleep when an automation is due, it wakes up for the run, and an automation that runs a command can put it back to sleep when the command finishes.
 
 Use automations for work that should happen on a clock: a nightly backup, a morning report, a sync job, or warming a Sprite before people start using it.
@@ -16,7 +18,7 @@ Each Sprite has its own automations, and each automation has a name, a schedule 
 
 ## Before you begin
 
-The examples use the HTTP API. Set these variables once, the same way as in [Get started with Sprites 2](/sprites-2/getting-started):
+The examples use [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later, or the HTTP API. For the HTTP examples, set these variables once, the same way as in [Get started with Sprites 2](/sprites-2/getting-started):
 
 ```bash
 export SPRITES_TOKEN=...   # your organization token
@@ -30,7 +32,7 @@ The examples use a Sprite named `dev`.
 
 ### Tokens
 
-Use your organization token, or another token with full access to the Sprite. An exec automation's command is returned whole when you read it, and commands can carry secrets, so reading automations needs the same access as changing them.
+flyctl uses `SPRITE_TOKEN` if it's set, and your Fly.io login otherwise, so this section applies to the HTTP examples and to flyctl with a token. Use your organization token, or another token with full access to the Sprite. An exec automation's command is returned whole when you read it, and commands can carry secrets, so reading automations needs the same access as changing them.
 
 A scoped token works if it allows the `automations` action on the Sprite. To create, change or run automations, it also needs `start`, `stop` and `exec`. A token without them gets a `403`:
 
@@ -40,12 +42,19 @@ A scoped token works if it allows the `automations` action on the Sprite. To cre
 
 ## Wake a Sprite on a schedule
 
-Create an automation with `PUT` to its name. This one wakes `dev` at 9:00 every weekday, New York time:
+Create an automation with `fly sprites automations create`, or with a `PUT` to its name. This one wakes `dev` at 9:00 every weekday, New York time:
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites automations create -o my-org dev morning \
+  --cron '0 9 * * MON-FRI' --timezone America/New_York --wake
+```
+
+```bash HTTP API
 curl -sS -X PUT "$API/sprites/dev/automations/morning" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"when":{"type":"cron","expression":"0 9 * * MON-FRI","timezone":"America/New_York"}}'
 ```
+</CodeGroup>
 
 A new automation wakes the Sprite unless you give it another action, and it's enabled straight away. The response shows when it runs next:
 
@@ -77,6 +86,8 @@ A new automation wakes the Sprite unless you give it another action, and it's en
 }
 ```
 
+flyctl prints the same details as text. With `--json`, it puts them under an `automation` key, next to `sprite`, instead of `data`.
+
 The schedule matches 9:00 in `timezone`, but times in responses are always UTC. `next_runs` lists the next five.
 
 After waking, the Sprite follows its normal idle rules and goes back to sleep when nothing is using it. To keep it awake for a set time, add a timeout in seconds to the action. The window starts once the Sprite is ready. When it ends, the Sprite goes to sleep even if someone is still using it. This keeps it awake for an hour, then puts it to sleep:
@@ -85,13 +96,23 @@ After waking, the Sprite follows its normal idle rules and goes back to sleep wh
 {"type":"wake","timeout":3600}
 ```
 
+With flyctl, add `--timeout 1h` to `--wake`.
+
 Automation names start with a letter or digit and can contain letters, digits, `-` and `_`, up to 64 characters.
 
 ## Run a command on a schedule
 
 An `exec` action runs a command in the Sprite. This one appends the date to a log file at 2:30 every night, London time, and puts the Sprite back to sleep if the automation had to wake it:
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites automations create -o my-org dev nightly-report \
+  --cron '30 2 * * *' --timezone Europe/London \
+  --exec --after sleep_if_woken --timeout 10m \
+  -- /bin/sh -c 'date >> /home/sprite/nightly.log'
+```
+
+```bash HTTP API
 curl -sS -X PUT "$API/sprites/dev/automations/nightly-report" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{
     "when": {"type":"cron","expression":"30 2 * * *","timezone":"Europe/London"},
@@ -103,6 +124,7 @@ curl -sS -X PUT "$API/sprites/dev/automations/nightly-report" -H "$AUTH" -H "$AP
     }
   }'
 ```
+</CodeGroup>
 
 ```json
 {
@@ -139,7 +161,7 @@ curl -sS -X PUT "$API/sprites/dev/automations/nightly-report" -H "$AUTH" -H "$AP
 }
 ```
 
-The command runs as the `sprite` user. `argv` is the program and its arguments, with no shell in between, so wrap shell syntax in `/bin/sh -c` as above. For anything with more than one step, put a script in the Sprite and run that.
+The command runs as the `sprite` user. `argv`, or the command after `--` in flyctl, is the program and its arguments, with no shell in between, so wrap shell syntax in `/bin/sh -c` as above. For anything with more than one step, put a script in the Sprite and run that.
 
 An exec automation runs its command whether the Sprite was asleep or already awake. `after` sets what happens to the Sprite when the command finishes:
 
@@ -149,23 +171,35 @@ An exec automation runs its command whether the Sprite was asleep or already awa
 | `sleep_if_woken` | The Sprite goes back to sleep, but only if the automation woke it. If someone was already using it, it stays awake. |
 | `sleep` | The Sprite always goes to sleep, even if it was already awake or the command failed. |
 
-`timeout` is how long the command can run, in seconds. The default is 300 (5 minutes). When it runs out, the command is canceled and the `after` setting still applies.
+`timeout` is how long the command can run, in seconds. flyctl's `--timeout` takes a duration, such as `10m`. The default is 300 seconds (5 minutes). When it runs out, the command is canceled and the `after` setting still applies.
 
 ## Run an automation now
 
 To test an automation without waiting for its schedule, run it now:
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites automations run -o my-org dev nightly-report
+```
+
+```bash HTTP API
 curl -sS -X POST "$API/sprites/dev/automations/nightly-report/run" -H "$AUTH" -H "$API_VERSION"
 ```
+</CodeGroup>
 
 The API responds with `202` and the automation, with `last_triggered_at` set to the current time. Running it now doesn't move its schedule, and it works on a paused automation too.
 
-`202` means the run started, not that it finished. Get the automation to see how the run went:
+`202` means the run started, not that it finished, and flyctl returns at the same point. Get the automation to see how the run went:
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites automations get -o my-org dev nightly-report
+```
+
+```bash HTTP API
 curl -sS "$API/sprites/dev/automations/nightly-report" -H "$AUTH" -H "$API_VERSION"
 ```
+</CodeGroup>
 
 ```json
 {
@@ -220,9 +254,15 @@ Only one automation action runs on a Sprite at a time. If another automation is 
 
 ## List automations
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites automations list -o my-org dev
+```
+
+```bash HTTP API
 curl -sS "$API/sprites/dev/automations" -H "$AUTH" -H "$API_VERSION"
 ```
+</CodeGroup>
 
 The response has the same automation objects in a `data` list:
 
@@ -272,24 +312,36 @@ The response has the same automation objects in a `data` list:
 
 ## Change, pause or delete an automation
 
-`PUT` to an existing name updates it. `PATCH` does the same. Fields you leave out keep their values, but a `when` or `action` you send replaces the whole object, so send every field you want in it.
+`PUT` to an existing name updates it. `PATCH` does the same, and so does `fly sprites automations update`. Fields you leave out keep their values, but a `when` or `action` you send replaces the whole object, so send every field you want in it. In flyctl, a new `--cron` replaces the schedule, and a new `--wake` or `--exec` replaces the action.
 
-To pause an automation, set `enabled` to `false`:
+To pause an automation, run `fly sprites automations pause`, or set `enabled` to `false`:
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites automations pause -o my-org dev morning
+```
+
+```bash HTTP API
 curl -sS -X PATCH "$API/sprites/dev/automations/morning" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"enabled":false}'
 ```
+</CodeGroup>
 
-A paused automation keeps its settings and history, and you can still run it now. Its `next_run_at` is `null` and `next_runs` is empty. When you set `enabled` back to `true`, it waits for its next scheduled time rather than catching up.
+A paused automation keeps its settings and history, and you can still run it now. Its `next_run_at` is `null` and `next_runs` is empty. When you set `enabled` back to `true`, or run `fly sprites automations resume`, it waits for its next scheduled time rather than catching up.
 
 To delete an automation:
 
-```bash
-curl -sS -X DELETE "$API/sprites/dev/automations/morning" -H "$AUTH" -H "$API_VERSION"
+<CodeGroup>
+```bash flyctl
+fly sprites automations delete -o my-org dev morning
 ```
 
-The API responds with `204` and no body.
+```bash HTTP API
+curl -sS -X DELETE "$API/sprites/dev/automations/morning" -H "$AUTH" -H "$API_VERSION"
+```
+</CodeGroup>
+
+The API responds with `204` and no body. flyctl asks for confirmation unless you pass `--yes`.
 
 Pausing, changing or deleting an automation doesn't cancel a run that has already started. That run finishes on its own terms.
 
