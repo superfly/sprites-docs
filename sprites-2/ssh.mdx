@@ -107,9 +107,9 @@ curl -sS -X PUT "$API/sprites/dev/fs/write?path=/tmp/app.tar" -H "$AUTH" -H "$AP
 </CodeGroup>
 
 <Note>
-The limit is 16 MiB per file. Use `scp` or `rsync` for anything larger. Files written this way belong to root.
+The HTTP API takes files up to 16 MiB. For anything larger, use flyctl v0.5.39 or later, `scp` or `rsync`. Files written with flyctl or the HTTP API belong to root.
 {/* Root ownership: drop once s2_host#408 deploys, as in troubleshooting.mdx. */}
-{/* flyctl#6157 (merged 18 Dec, not in v0.5.38) pushes larger files in 8 MiB parts. Once a release has it, the 16 MiB limit is the HTTP API's only. */}
+{/* flyctl#6157 (merged 18 Dec) pushes larger files in 8 MiB parts. Tested live from another Sprite, not a laptop: sizes up to 1,000 MiB arrived with matching sha256. The fs/write limit is unchanged (sprites-api#3005 proposes raising it). */}
 {/* 15 Dec: a 6 MB fs/write returned 200. The beta source said writes over about 4 MiB hit 429 rate_limited; not reproduced. */}
 </Note>
 
