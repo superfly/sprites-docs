@@ -19,10 +19,12 @@ To connect Roam to Fly MCP, you need:
 
 - A Fly.io account.
 - A running copy of Roam. Roam has a built-in MCP client, so you don't need a plugin.
+- An existing test Sprite in a [Sprites 2 organization](/sprites-2/overview#get-access), used only to check the connection. The example calls it `mcp-test`.
 
 To run Roam on a Sprite, you need:
 
 - A [Sprites 2 organization](/sprites-2/overview#get-access). Replace `my-org` with its slug in each command.
+- Browser access to the Sprite's private URL. [Only organization admins have it by default](/concepts/services#try-them-while-they%E2%80%99re-private).
 - [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later on your laptop. Sign in with `fly auth login`.
 - [SSH access](/sprites-2/ssh) to your Sprites.
 - Two terminals on your laptop.
@@ -36,16 +38,22 @@ To run Roam on a Sprite, you need:
     Choose **+ New → MCP server**, name it `fly`, select **Web address** and enter `https://mcp.fly.io`. Leave off `/mcp` and `/sse`.
   </Step>
   <Step title="Review permissions before you approve">
-    Select **fly → Sign in**. If the browser doesn't open, choose **Open fly to sign in**. Sign in to Fly.io and select the organization and resources you want Roam to access.
+    Select **fly → Sign in**. If the browser doesn't open, choose **Open fly to sign in**. Sign in to Fly.io, select the organization that owns your test Sprite and limit access to Sprites whose names start with a narrow prefix, such as `mcp-test`.
 
     <Warning>
-    In our test, Roam requested every permission Fly MCP advertised, including permission to delete apps and run commands on Machines. Approve only what you need. To try listing apps and Machines, grant only `fly:read`. If you can't narrow the request to read-only access, cancel sign-in.
+    In our test, Roam requested every permission Fly MCP advertised, including permission to delete apps and run commands on Machines. Approve only the permissions you need. This check doesn't need access to apps or Machines. A name prefix isn't read-only access, and the Sprite limit only caps how many Sprites Roam can create. If you can't narrow the request to that organization and prefix, cancel sign-in.
     </Warning>
 
     If your browser can't reach Roam after sign-in, choose **Doesn't work?** in Roam and paste the complete final redirect URL into **Paste the address you ended up on**. Keep that URL private.
   </Step>
   <Step title="Check the connection">
-    Look for **Connected** under **fly**, then expand **Tools**. If you see `list_apps` and `list_machines`, ask Roam to list your test app's Machines and compare their IDs with the Fly.io dashboard.
+    Look for **Connected** under **fly**, then expand **Tools**. If you see `list_sprites` and `get_sprite_info`, ask Roam to list the Sprites it can access and read only the test Sprite's metadata:
+
+    ```text
+    List the Sprites you can access. Then read the metadata for mcp-test only. Don't wake it, run commands on it or change anything.
+    ```
+
+    Check that the list has only Sprites whose names start with your prefix. If the metadata has a `backend` field, check that it says `sprites_2`.
   </Step>
 </Steps>
 
