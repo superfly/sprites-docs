@@ -1,0 +1,112 @@
+---
+title: Pi Roam
+description: "Connect Pi Roam to Fly MCP or run the Roam server on a private Sprite that wakes when you open its URL."
+---
+
+If you already run [Pi Roam](https://docs.earendil.com/pi/latest/roam), [connect it to Fly MCP](#connect-roam-to-fly-mcp) to give your agent access to Fly tools, including Sprites. Your agent stays on its current machine.
+
+If you want to close your laptop and come back to the same Linux workspace from another device, [run Roam on a Sprite](#run-roam-on-a-sprite). The Sprite keeps your files and Roam settings while it sleeps. You can use either setup independently.
+
+## Connect Roam to Fly MCP
+
+Roam has a built-in MCP client. You need a Fly.io account and a running copy of Roam. You don't need a plugin.
+
+<Steps>
+  <Step title="Add the server">
+    In **Coding**, open **Settings** for the place where you want to use Fly. Start with a private place so other users can't use your connection.
+
+    Choose **+ New → MCP server**, name it `fly`, select **Web address** and enter `https://mcp.fly.io`. Leave off `/mcp` and `/sse`.
+  </Step>
+  <Step title="Review permissions before you approve">
+    Select **fly → Sign in**. If the browser doesn't open, choose **Open fly to sign in**. Sign in to Fly and select the organization and resources you want Roam to access.
+
+    <Warning>
+    In our test, Roam requested all 29 permissions Fly advertised, including permission to delete apps and run commands on Machines. Approve only what you need. To try listing apps and Machines, grant only `fly:read`. If you can't narrow the request to read-only access, cancel sign-in.
+    </Warning>
+  </Step>
+  <Step title="Check the connection">
+    If your browser can't reach Roam after sign-in, choose **Doesn't work?** in Roam and paste the complete final redirect URL into **Paste the address you ended up on**. Keep that URL private.
+
+    Look for **Connected** under **fly**, then expand **Tools**. If you see `list_apps` and `list_machines`, ask Roam to list your test app's Machines and compare their IDs with the Fly dashboard.
+  </Step>
+</Steps>
+
+We tested Roam through the Fly sign-in page. We haven't verified tool discovery or calls after sign-in.
+
+## Run Roam on a Sprite
+
+You'll need a [Sprites 2 organization](/sprites-2/overview#get-access), [flyctl](https://fly.io/docs/flyctl/install/), [SSH access](/sprites-2/ssh) and two terminals on your computer. Sign in with `fly auth login`. Replace `my-org` with your organization slug throughout.
+
+<Warning>
+Use a dedicated Sprite and keep its URL private. Anyone who can direct a Roam agent on **This device** can run shell commands as the Sprite user. A Roam invite doesn't grant access through Fly sign-in.
+</Warning>
+
+<Steps>
+  <Step title="Create a Sprite from your computer">
+    ```bash
+    fly sprites create -o my-org roam --skip-console
+    fly sprites url -o my-org roam
+    ssh roam--default--my-org@sprites.dev
+    ```
+
+    Save the short HTTPS URL from the second command. The last command opens a shell on the Sprite.
+  </Step>
+  <Step title="Install the Roam server on the Sprite">
+    Run these commands as the default `sprite` user. The `server` subcommand keeps Roam in the foreground so the Sprite's [service manager](/concepts/services) can restart it after a cold boot.
+
+    ```bash
+    curl -fsSL https://pi.dev/roam/install.sh -o /tmp/install-roam.sh
+    sh /tmp/install-roam.sh
+    sprite-env services create roam --restart always -- "$HOME/.local/bin/pi-roam" server
+    ```
+  </Step>
+  <Step title="Forward the private Sprite URL to Roam">
+    Roam listens on `127.0.0.1:8799` inside the Sprite. In the same shell, set up the `http` service to wait for Roam, then forward browser and WebSocket traffic to it.
+
+    ```bash
+    sudo apt-get update -qq && sudo apt-get install -y socat
+    sprite-env services create http --http-port 8080 --needs roam --restart always -- /bin/sh -c '
+      until curl -fsS -o /dev/null http://127.0.0.1:8799/; do sleep .2; done
+      exec socat TCP-LISTEN:8080,reuseaddr,fork TCP:127.0.0.1:8799'
+    sprite-env services get http
+    ```
+
+    Check that `http` shows `authenticated` before continuing.
+  </Step>
+  <Step title="Sign in as the owner over SSH">
+    In a second terminal on your computer, open a tunnel and leave it running:
+
+    ```bash
+    ssh -N -L 127.0.0.1:8799:127.0.0.1:8799 roam--default--my-org@sprites.dev
+    ```
+
+    Back in the Sprite shell, run `~/.local/bin/pi-roam status`. Once it says `running`, run `~/.local/bin/pi-roam` and open the owner link on your computer. The link works once and expires after ten minutes. Keep it private.
+  </Step>
+  <Step title="Allow the Sprite hostname in Roam">
+    In the signed-in browser, open `http://127.0.0.1:8799/?app=pi.coding.app` to go straight to **Coding**. Under **Settings → Global → Public address**, add the hostname from the short Sprite URL, without `https://` or a trailing slash. This tells Roam to accept requests for that hostname. The Sprite URL stays private.
+
+    On your other device, open the short HTTPS URL and sign in to Fly first. In the original browser's **Public address** panel, choose **Sign in another device**. Open the one-time link on the other device. Once connected, close the SSH tunnel and shell.
+  </Step>
+</Steps>
+
+We verified that authenticated HTTPS requests woke the Sprite and that Roam reopened a saved project after a cold boot. We didn't test Fly sign-in on a second device or run a live model request. Configure a model provider in Roam before asking an agent to work.
+
+## Keep Roam working while you're away
+
+For interactive use, **leave auto-idle on**. An open SSH session or an active browser WebSocket keeps the Sprite awake. Once you disconnect, the Sprite can [sleep](/concepts/lifecycle) after 30 idle seconds by default, even if an agent is busy. Opening the private URL wakes it again.
+
+For an unattended task, run this **inside the Sprite** before disconnecting:
+
+```bash
+sprite-env keep-awake --for 45m
+```
+
+Check the hold with `sprite-env keep-awake status` or end it early with `sprite-env keep-awake --release`. Each hold lasts up to an hour. Run the command again before it expires to replace it with a new hold.
+
+Only [disable auto-idle](/keeping-sprites-running) for continuous work. Run this **on your computer**:
+
+```bash
+fly sprites config update -o my-org roam --no-auto-idle
+```
+
+You'll pay for compute the whole time the Sprite runs, even when idle. To let it sleep again, run `fly sprites config update -o my-org roam --auto-idle`.

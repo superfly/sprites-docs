@@ -79,6 +79,7 @@
               "integrations/vercel-eve",
               "integrations/cortex-code",
               "integrations/nanocode",
+              "integrations/pi-roam",
               "integrations/platform-integrations"
             ]
           },
