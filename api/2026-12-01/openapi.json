@@ -540,6 +540,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "needs_reauth": {
+            "description": "Whether Sprites has detected that a Custom MCP connection needs reauthorization.",
+            "type": "boolean"
+          },
           "notes": {
             "description": "Provider notes about this connection, derived from its saved settings.",
             "example": [
@@ -869,7 +873,7 @@
             "type": "string"
           },
           "labels": {
-            "description": "Labels to assign to the sprite",
+            "description": "Labels to assign to the sprite. Each must start with a letter or digit and use only letters, digits, `_`, `.`, `:`, `=`, `/` and `-`, up to 128 bytes. Labels starting with `sprite.` or `sprite:` are reserved.",
             "example": [
               "production"
             ],
@@ -1225,6 +1229,28 @@
           "error"
         ],
         "type": "string"
+      },
+      "CustomMCPAuthorizeRequest": {
+        "description": "Start authorization for a new Custom MCP connection",
+        "properties": {
+          "connection_name": {
+            "description": "Display name for the connection. Defaults to a name derived from the MCP server hostname.",
+            "type": "string"
+          },
+          "scopes": {
+            "description": "Comma-separated OAuth scopes to request.",
+            "type": "string"
+          },
+          "server_url": {
+            "description": "HTTPS Streamable HTTP endpoint for the MCP server.",
+            "example": "https://mcp.example.com/mcp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_url"
+        ],
+        "type": "object"
       },
       "DeleteNetworkPolicyOkResponse": {
         "properties": {
@@ -1664,8 +1690,47 @@
       },
       "ExecSessionListSessionsItem": {
         "description": "A session.",
-        "properties": {},
-        "required": [],
+        "properties": {
+          "command": {
+            "description": "The command line, with its arguments joined by spaces.",
+            "type": "string"
+          },
+          "created": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_at_ms": {
+            "description": "Creation time in Unix milliseconds. A Sprites 1 Sprite leaves it out.",
+            "type": "integer"
+          },
+          "id": {
+            "description": "The session ID, which `kill` takes. Reconnecting takes it too, except for a command run with `POST /exec`.",
+            "type": "string"
+          },
+          "is_active": {
+            "description": "Whether the command is still running. On a Sprites 1 Sprite, whether the session has recent output or attached clients.",
+            "type": "boolean"
+          },
+          "tty": {
+            "description": "Whether the session has a terminal.",
+            "type": "boolean"
+          },
+          "workdir": {
+            "description": "The working directory the command was given, or null if none was.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "command",
+          "tty",
+          "workdir",
+          "created",
+          "is_active"
+        ],
         "type": "object"
       },
       "ExecStatusEvent": {
@@ -1700,6 +1765,95 @@
         "description": "Raw file bytes",
         "format": "binary",
         "type": "string"
+      },
+      "FlyNetworkAccessPolicy": {
+        "description": "Which sprites can use a Fly private network connector",
+        "properties": {
+          "allow_all": {
+            "description": "When true, all sprites in the organization may use this connector.",
+            "example": false,
+            "type": "boolean"
+          },
+          "name_prefix": {
+            "description": "Sprite name prefix required to use this connector.",
+            "example": "worker-",
+            "type": "string"
+          },
+          "sprite_labels": {
+            "description": "Labels the sprite must have. All listed labels are required.",
+            "example": [
+              "fly"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "FlyNetworkConnectionRequest": {
+        "description": "Fly private network connector request",
+        "properties": {
+          "access_policy": {
+            "$ref": "#/components/schemas/FlyNetworkAccessPolicy",
+            "description": "Initial access policy. Empty or missing policies deny sprite use until updated.",
+            "example": {
+              "sprite_labels": [
+                "fly"
+              ]
+            }
+          },
+          "destinations": {
+            "description": "Hosts and ports the admitted sprites can reach, up to 64. Empty or missing allows the whole private network.",
+            "example": [
+              {
+                "host": "mydb.flycast",
+                "ports": [
+                  5432
+                ]
+              }
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FlyNetworkDestination"
+            },
+            "type": "array"
+          },
+          "token": {
+            "description": "Fly organization token for the same organization, such as one from `fly tokens create org`. Stored encrypted and never returned by the API.",
+            "example": "FlyV1 fm2_...",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
+      "FlyNetworkDestination": {
+        "description": "A private host, and the ports on it, that sprites can reach",
+        "properties": {
+          "host": {
+            "description": "Private name such as `my-app.internal`, a wildcard such as `*.internal`, or `*` for every name and address.",
+            "example": "mydb.flycast",
+            "type": "string"
+          },
+          "ports": {
+            "description": "Ports allowed on the host, up to 32. Empty or missing allows every port.",
+            "example": [
+              5432
+            ],
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "host"
+        ],
+        "type": "object"
       },
       "FlyOrganization": {
         "properties": {
@@ -4619,6 +4773,35 @@
         "required": [],
         "type": "object"
       },
+      "UpdateFlyNetworkConnectionRequest": {
+        "description": "Update Fly private network connector request",
+        "properties": {
+          "destinations": {
+            "description": "Replacement destinations, up to 64. Omit to keep the stored ones; an empty list allows the whole private network.",
+            "example": [
+              {
+                "host": "mydb.flycast",
+                "ports": [
+                  5432
+                ]
+              }
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FlyNetworkDestination"
+            },
+            "type": "array"
+          },
+          "token": {
+            "description": "Replacement Fly organization token for the same organization. Stored encrypted and never returned.",
+            "example": "FlyV1 fm2_...",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
       "UpdateSpriteRequest": {
         "description": "Update sprite request. Include at least one field. Send `url_settings` in a request of its own: `url_settings` and `labels` answer with JSON, every other field with an NDJSON stream.",
         "properties": {
@@ -4643,7 +4826,7 @@
             "type": "string"
           },
           "labels": {
-            "description": "Replaces the labels. Restricted tokens cannot change labels.",
+            "description": "Replaces the labels. Restricted tokens cannot change labels. Each must start with a letter or digit and use only letters, digits, `_`, `.`, `:`, `=`, `/` and `-`, up to 128 bytes. Labels starting with `sprite.` or `sprite:` are reserved.",
             "example": [
               "production"
             ],
@@ -4740,7 +4923,7 @@
           },
           "private_access": {
             "$ref": "#/components/schemas/UrlPrivateAccess",
-            "description": "Who may access a sprite-authenticated URL (default: admins)",
+            "description": "Who may access a sprite-authenticated URL (default: admins). Send it with `auth` `sprite`; without `auth` the request fails with `invalid_url_settings`.",
             "example": "admins"
           }
         },
@@ -4757,7 +4940,7 @@
           },
           "private_access": {
             "$ref": "#/components/schemas/UrlPrivateAccess",
-            "description": "Who may access a sprite-authenticated URL (default: admins)",
+            "description": "Who may access a sprite-authenticated URL (default: admins). Send it with `auth` `sprite`; without `auth` the request fails with `invalid_url_settings`.",
             "example": "admins"
           },
           "services": {
@@ -6226,6 +6409,105 @@
         ]
       }
     },
+    "/v1/oauth/connections/fly": {
+      "post": {
+        "description": "Connect the organization's Fly private network, so the Sprites the access policy admits can reach its apps and databases by name. An organization has one Fly network connector: creating again replaces its token, access policy and destinations. Only organizations that create new Sprites on Sprites 2 can connect. Requires full access.",
+        "operationId": "create_fly_network_connector",
+        "parameters": [
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": true,
+            "schema": {
+              "default": "2026-12-01",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlyNetworkConnectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Connect a Fly private network",
+        "tags": [
+          "Connectors"
+        ]
+      }
+    },
     "/v1/oauth/connections/provision": {
       "post": {
         "description": "Provision a system-managed connector for providers that support platform-managed keys.",
@@ -6358,7 +6640,7 @@
     },
     "/v1/oauth/connections/{id}": {
       "delete": {
-        "description": "Delete a connector and its encrypted credentials.",
+        "description": "Delete a connector and its encrypted credentials. A managed OpenRouter connector that still holds prepaid credit is kept and answers 409.",
         "operationId": "delete_connector",
         "parameters": [
           {
@@ -6423,6 +6705,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "429": {
             "content": {
@@ -6978,6 +7270,250 @@
         ]
       }
     },
+    "/v1/oauth/connections/{id}/fly": {
+      "put": {
+        "description": "Replace the connector's Fly token, and its destinations when given. The access policy stays as it is; change it by updating the connector. Other connectors answer 404. Requires full access.",
+        "operationId": "update_fly_network_connector",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": true,
+            "schema": {
+              "default": "2026-12-01",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFlyNetworkConnectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Replace a Fly private network connector's token",
+        "tags": [
+          "Connectors"
+        ]
+      }
+    },
+    "/v1/oauth/connections/{id}/reauthorize": {
+      "post": {
+        "description": "Start browser authorization for an existing Custom MCP connection using its saved endpoint and scopes. Completing consent renews its grant in place and keeps its gateway URL and access policy.",
+        "operationId": "reauthorize_connection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": true,
+            "schema": {
+              "default": "2026-12-01",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthAuthorizeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Reauthorize a connector",
+        "tags": [
+          "Connectors"
+        ]
+      }
+    },
     "/v1/oauth/connections/{id}/usage": {
       "get": {
         "description": "Read gateway spend telemetry for a connector for the current day, week and month to date, with per-model attribution for the month. Windows are calendar periods in UTC: since midnight today, since Monday 00:00 of this week and since the first of the month, not rolling 24-hour, 7-day or 30-day windows. Only provisioned and platform connectors emit gateway metrics; other connectors answer 404. Results are cached for 60 seconds and lag ingestion, so they may differ from the provider's balance. Requires an unrestricted token.",
@@ -7100,6 +7636,115 @@
           }
         ],
         "summary": "Get a connector's usage",
+        "tags": [
+          "Connectors"
+        ]
+      }
+    },
+    "/v1/oauth/custom_mcp/authorize": {
+      "post": {
+        "description": "Discover a remote MCP server and start browser authorization. Open the returned authorization URL in a browser to complete setup.",
+        "operationId": "authorize_custom_mcp",
+        "parameters": [
+          {
+            "description": "The API version.",
+            "in": "header",
+            "name": "Sprites-Api-Version",
+            "required": true,
+            "schema": {
+              "default": "2026-12-01",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomMCPAuthorizeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthAuthorizeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Authorize a new Custom MCP connection",
         "tags": [
           "Connectors"
         ]
@@ -8516,7 +9161,7 @@
         ]
       },
       "post": {
-        "description": "Returns once the Sprite is running, or created with `start: false`. Pulling a new image can take minutes. Commands run as the image's default user: `sprite` in the base image, root in most others.\n\nAn organization's plan sets how fast it can create Sprites and how many can run at once (by default 10 creates a minute and 10 running). Past either limit the create answers 429 with a `Retry-After` header: `rate_limited` for the create rate (`details.setting` is `sprite_creates_per_minute`, and `details.retry_ms` says when the window reopens), or `org_limit_exceeded` for running Sprites (`details.setting` is `max_active_sprites`). A Sprites 1 create answers `sprite_creation_rate_limited` or `concurrent_sprite_limit_exceeded` instead.\n\nA name already in use answers 409 with `code` `already_exists`; a name whose Sprite is still being deleted answers 409 `name_being_deleted` with `retryable` true.",
+        "description": "Returns once the Sprite is running, or created with `start: false`. Pulling a new image can take minutes. Commands run as the image's default user: `sprite` in the base image, root in most others.\n\nAn organization's plan sets how fast it can create Sprites and how many can run at once (by default 10 creates a minute and 10 running). Past either limit the create answers 429 with a `Retry-After` header: `rate_limited` for the create rate (`details.setting` is `sprite_creates_per_minute`, `details.retry_ms` says when the window reopens, and `upgrade_url` beside `error`, when a higher plan raises the rate, is where to change the plan), or `org_limit_exceeded` for running Sprites (`details.setting` is `max_active_sprites`, and `upgrade_url` beside `error` is where to change the plan). A Sprites 1 create answers `sprite_creation_rate_limited` or `concurrent_sprite_limit_exceeded` instead.\n\nA name already in use answers 409 with `code` `already_exists`; a name whose Sprite is still being deleted answers 409 `name_being_deleted` with `retryable` true.",
         "operationId": "create_sprite",
         "parameters": [
           {
@@ -11657,7 +12302,7 @@
     },
     "/v1/sprites/{name}/fs/write": {
       "put": {
-        "description": "The body is the file's bytes. Send `Content-Type: application/octet-stream`; another type may be parsed as a form and the file written empty. Starts a stopped Sprite. If the provider connection closes before the result arrives, answers 503 `control_plane_unavailable`. The write may have partially or fully completed; verify the file's state before retrying.",
+        "description": "The body is the file's bytes. Send `Content-Type: application/octet-stream`; another type may be parsed as a form and the file written empty. Starts a stopped Sprite. If the provider connection closes before the result arrives, answers 503 `control_plane_unavailable`. The write may have partially or fully completed; verify the file's state before retrying. Answers 429 `concurrency_limited` with a `Retry-After` header when the Sprite has too many writes in progress at once (about 16); the file is unchanged, so send it again.",
         "operationId": "write_file",
         "parameters": [
           {
@@ -11830,6 +12475,23 @@
               }
             },
             "description": "Content Too Large"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Too Many Requests"
           },
           "503": {
             "content": {
