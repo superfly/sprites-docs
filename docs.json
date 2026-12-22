@@ -50,7 +50,8 @@
                   "keeping-sprites-running",
                   "sprites-2/ssh",
                   "sprites-2/scoped-tokens",
-                  "sprites-2/egress-policies"
+                  "sprites-2/egress-policies",
+                  "sprites-2/usage-and-billing"
                 ]
               },
               "sprites-2/sdks",

@@ -133,11 +133,9 @@ Every field except `ttl` is optional. Each one you add narrows the child further
 | `labels` | `["team-a"]` | Sprites must carry every listed label. A token with this limit can't create Sprites. |
 | `services` | `{"web": [8080]}` | The [service URLs](/concepts/services) it may reach, and on which ports. `[]` allows every port. |
 | `connectors` | `{"CONNECTION_ID": []}` | The API gateway connections it may use, and which endpoints. `[]` allows every endpoint. |
-| `privileges` | `["usage.read"]` | Limit it to usage data (`usage.read`) or to reaching web services (`service.proxy`). |
+| `privileges` | `["usage.read"]` | Limit it to [usage data](/sprites-2/usage-and-billing) (`usage.read`) or to reaching web services (`service.proxy`). |
 | `mint_ttl` | `3600` | Let this child mint its own children, each lasting at most this many seconds. The default `0` means it can't mint. |
 | `ssh_key` | `"SHA256:..."` | An SSH public key, or its fingerprint. The token then works only over SSH connections that prove that key, never over HTTP. |
-
-{/* Re-link "usage data" to /sprites-2/usage-and-billing when that guide ships (on hold, docs-tracking#410). */}
 
 A child can't be wider than its parent. Asking for more than the parent allows, such as an action the parent doesn't have, returns `400`.
 
