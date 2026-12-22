@@ -37,17 +37,20 @@
             "pages": [
               "index",
               "sprites-2/overview",
-              "sprites-2/getting-started",
+              "quickstart",
               "sprites-2/move-from-sprites-1",
               {
                 "group": "Guides",
                 "pages": [
-                  "sprites-2/service-urls",
+                  "concepts/services",
                   "sprites-2/internal-network",
-                  "sprites-2/forking",
-                  "sprites-2/sleep-and-wake",
-                  "sprites-2/always-on",
-                  "sprites-2/ssh"
+                  "concepts/checkpoints",
+                  "sprites-2/disks",
+                  "concepts/lifecycle",
+                  "keeping-sprites-running",
+                  "sprites-2/ssh",
+                  "sprites-2/scoped-tokens",
+                  "sprites-2/egress-policies"
                 ]
               },
               "sprites-2/sdks",
@@ -86,27 +89,27 @@
               {
                 "group": "Getting started",
                 "pages": [
-                  "quickstart",
-                  "working-with-sprites",
-                  "keeping-sprites-running",
-                  "sprite-maintenance"
+                  "sprites-1/quickstart",
+                  "sprites-1/working-with-sprites",
+                  "sprites-1/keeping-sprites-running",
+                  "sprites-1/sprite-maintenance"
                 ]
               },
               {
                 "group": "Concepts",
                 "pages": [
-                  "concepts/checkpoints",
-                  "concepts/lifecycle",
-                  "concepts/networking",
-                  "concepts/services"
+                  "sprites-1/concepts/checkpoints",
+                  "sprites-1/concepts/lifecycle",
+                  "sprites-1/concepts/networking",
+                  "sprites-1/concepts/services"
                 ]
               },
               {
                 "group": "CLI reference",
                 "pages": [
-                  "cli/installation",
-                  "cli/authentication",
-                  "cli/commands"
+                  "sprites-1/cli/installation",
+                  "sprites-1/cli/authentication",
+                  "sprites-1/cli/commands"
                 ]
               }
             ]

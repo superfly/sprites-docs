@@ -5,7 +5,7 @@ description: "The Go, JavaScript, Python and Elixir SDKs work with Sprites 2. Se
 ---
 
 <Note>
-This page applies only to Sprites 2. For Sprites 1, see [Using the SDKs](/quickstart#using-the-sdks).
+This page applies only to Sprites 2. For Sprites 1, see [Using the SDKs](/sprites-1/quickstart#using-the-sdks).
 </Note>
 
 The Go, JavaScript, Python and Elixir SDKs work with both versions of Sprites. Some of their methods call Sprites 1 endpoints that Sprites 2 doesn't have, and those methods fail.
@@ -70,7 +70,7 @@ Files written through the file API belong to root, and so do any folders it crea
 
 Editing those files in the Sprite takes `sudo`. So does moving or deleting them in a folder that root owns, for example `sudo rm -f -- /home/sprite/uploads/old.txt`. In a folder you own, such as `/home/sprite`, `mv` and `rm` work without it.
 
-With the HTTP API, you can also run the whole command as root, or as any other user in the image: add `"user": "root"` to the exec request. This works even if the image doesn't have `sudo`. See [Use your own container image](/sprites-2/getting-started#use-your-own-container-image) for an example. The SDK versions in the table above and `fly sprites exec` don't have a user option, so use `sudo` with those.
+With the HTTP API, you can also run the whole command as root, or as any other user in the image: add `"user": "root"` to the exec request. This works even if the image doesn't have `sudo`. See [Use your own container image](/quickstart#use-your-own-container-image) for an example. The SDK versions in the table above and `fly sprites exec` don't have a user option, so use `sudo` with those.
 {/* 15 Dec (jphenow), live: exec with user root removed a root-owned file that sprite couldn't; It also worked on an Alpine image without sudo. fly v0.5.34 file pull and edit read a root:root 0600 file (flyctl#6066 reads over exec with sudo -n and writes with fs/write); push and edit over a sprite-owned file left it root:root. No user option in Go v0.3.4, JS 0.3.0, Python 0.9.0, Elixir 0.3.0 or fly v0.5.35 exec. */}
 
 ### Stay within the argument limits

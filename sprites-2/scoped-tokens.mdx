@@ -1,0 +1,292 @@
+---
+title: Scoped tokens
+sidebarTitle: "Scoped tokens"
+description: "Mint a narrow, short-lived token for each agent from one organization token, and revoke any of them on its own."
+---
+
+{/* Ported from s2docs content/features/per-agent-tokens.md (Kate, 29 Oct). Re-tested 16 Dec on a Sprites 2 org from a dashboard token: the agent example, root and child minting, the orchestrator rules, revoking, attenuate and most of the errors table. Not tested: the services and connectors limits, the proxy action, and the usage query. sprites-api#2855 (released in 2.0.6, 17 Dec) makes an expiring token get 403 on creating a root. 18 Dec (jphenow): that message, token expired, resource_unspecified and ttl-only children revoking root tokens all tested live. */}
+
+Giving every agent your organization's full-access token is risky: any one of them could stop, delete or read every Sprite you own. Instead, keep one powerful token and mint a separate child token from it for each agent, CI job or customer.
+
+A child token:
+
+- **Can only do what you allow:** certain Sprites, certain actions, names with a given prefix, and a cap on how many Sprites it may create.
+- **Expires on its own** after the `ttl` you choose (up to a year), or when its parent expires, whichever comes first.
+- **Can be revoked by itself**, without touching your token or any other agent's.
+
+If an agent misbehaves or its token leaks, the damage is limited to what that one token allows, for as long as it lives, and you can end it with one call.
+
+The HTTP examples use the variables from [Get started with Sprites 2](/quickstart).
+
+## Root tokens and child tokens
+
+There are two kinds of token, and minting connects them:
+
+| | Root token | Child token |
+|---|---|---|
+| Created by | The Fly.io dashboard, or `POST /tokens` without `ttl` | `POST /tokens` with `ttl`, using a parent token |
+| Expires | Never, unless its `policy` sets `expires_at` | After `ttl` seconds (at most one year), or when its parent expires, whichever comes first |
+| Permissions | Full access, or narrowed by `policy` and `privileges` | Everything its parent has, narrowed further by the request |
+| Shows in `GET /tokens` | Yes | No (only its root does) |
+| Revoke with | `DELETE /tokens/ID` (takes all its children with it) | `DELETE /tokens/ID` with its own ID, or `POST /tokens/revoke` with the token value |
+
+All tokens are Fly-format macaroons, beginning `fm2_`. A child carries every restriction of its parent, so it can never do more than the token that minted it.
+
+## Give each agent its own token
+
+### Create a root token in the dashboard
+
+In the Fly.io dashboard, open `fly.io/dashboard/ORG/sprites/tokens` and choose **Create Token** without setting an expiry. This gives you a full-access root token that doesn't expire. Keep it on your own systems, such as your orchestrator or backend, never inside an agent. Use it as `SPRITES_TOKEN` when you set the variables from Get started with Sprites 2:
+
+```bash
+export SPRITES_TOKEN=fm2_...   # the dashboard token
+```
+
+A token from `fly tokens create sprites` made with a narrowing flag, such as `--sprite`, `--label`, `--read-only` or `--expiry`, can't mint tokens: `POST /tokens` with one returns `403`. Without flags it's a full-access root token, like the dashboard's.
+{/* 16 Dec: tested on a Sprites 2 org. a fly tokens create sprites token got token_mint_ttl on POST /tokens; a dashboard token minted roots and children. */}
+
+<Tip>
+You can also create a root token from the API, which is what the dashboard does. Send only `description`, and optionally `policy` and `privileges`, with no `ttl`:
+
+```bash
+curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"description": "orchestrator"}'
+```
+
+Use a root token that doesn't expire, such as a dashboard token created without an expiry. It must be allowed to administer the organization and have no `mint_ttl` or `max_sprites` limit, so child tokens can never create roots. The `policy` fields are described in the [OpenAPI spec](https://api.sprites.dev/openapi.json?version=2026-12-01).
+</Tip>
+
+### Mint a child token for the agent
+
+Say agent 7 should be able to create up to 5 Sprites named `agent-7-...`, run commands and write files in them, and nothing else. The token should last a day:
+
+```bash
+curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$API_VERSION" -H "$JSON" -d '{
+    "description": "agent-7",
+    "ttl": 86400,
+    "name_prefix": "agent-7-",
+    "max_sprites": 5,
+    "sprites": {"*": ["read", "create", "exec", "fs"]}}'
+```
+
+The response looks like this:
+
+```json
+{
+  "token": "fm2_...",
+  "id": "75e9b9c9a806a1b5c97d3de757413de8:4e89a30c5fa4bebd0fb2fa420c1e853b9d1f6a2c7e0b4d83a5c6f1e2b7d940ac",
+  "description": "agent-7",
+  "expires_at": "2026-11-03T17:00:00Z"
+}
+```
+
+`expires_at` is the time `ttl` seconds from now. If the parent token expires sooner, the child stops working then, even though `expires_at` shows a later time.
+
+`id` is the child's own ID: its root token's ID, a colon, then the child's. Save `token` now, because it's shown only once. Keep `id` too, so you can revoke this one child later. See [Revoke tokens](#revoke-tokens).
+
+{/* 16 Dec: tested on a Sprites 2 org. the child's id was ROOT_ID:CHILD_ID, and DELETE /tokens/<that id> revoked only that child (its sibling and root kept working). Kate's Oct warning that it revoked the root no longer applies. */}
+
+### Give the token to the agent
+
+The agent uses the child token like any other token:
+
+```bash
+AGENT_TOKEN=fm2_...   # the agent's child token
+AGENT_AUTH="Authorization: Bearer $AGENT_TOKEN"
+
+# Allowed: create a Sprite with the right prefix, and run a command in it
+curl -sS -X POST "$API/sprites" -H "$AGENT_AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"name": "agent-7-build"}'
+
+curl -sS -X POST "$API/sprites/agent-7-build/exec" -H "$AGENT_AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"argv": ["echo", "hello"]}'
+```
+
+`GET /sprites` with this token lists only the Sprites it may `read`. Anything outside its limits is refused with `403`:
+
+```bash
+# Wrong prefix
+curl -sS -X POST "$API/sprites" -H "$AGENT_AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"name": "prod-db"}'
+# {"error":"token does not allow this request: sprite_name_prefix"}
+
+# Not one of its actions
+curl -sS -X DELETE "$API/sprites/agent-7-build" -H "$AGENT_AUTH" -H "$API_VERSION"
+# {"error":"token does not allow this request: sprite_action_not_allowed (:destroy)"}
+```
+
+### Clean up
+
+When the agent is done, its token expires on its own: after its `ttl`, or when an ancestor token expires, if that's sooner. To end it sooner, [revoke it](#revoke-tokens). Delete the agent's Sprites with your root token, unless you gave the child the `destroy` action.
+
+## What you can restrict
+
+Every field except `ttl` is optional. Each one you add narrows the child further.
+
+| Field | Example | Effect |
+|---|---|---|
+| `ttl` | `3600` | **Required.** Seconds until the token expires, at most one year (31536000). The token also stops working when its parent does, if that's sooner. |
+| `description` | `"agent-7"` | A note for yourself. |
+| `sprites` | `{"*": ["read", "exec"]}` | Which Sprites, and which actions on each. Use a Sprite name, or `*` for every Sprite including ones created later. Without it, the child can act on every Sprite like its parent. |
+| `name_prefix` | `"agent-7-"` | Sprite names must start with this. Use it to scope a token that creates Sprites. |
+| `max_sprites` | `5` | How many Sprites it may ever create, forks included. Every attempt counts, even one that failed or a Sprite since deleted. |
+| `labels` | `["team-a"]` | Sprites must carry every listed label. A token with this limit can't create Sprites. |
+| `services` | `{"web": [8080]}` | The [service URLs](/concepts/services) it may reach, and on which ports. `[]` allows every port. |
+| `connectors` | `{"CONNECTION_ID": []}` | The API gateway connections it may use, and which endpoints. `[]` allows every endpoint. |
+| `privileges` | `["usage.read"]` | Limit it to usage data (`usage.read`) or to reaching web services (`service.proxy`). |
+| `mint_ttl` | `3600` | Let this child mint its own children, each lasting at most this many seconds. The default `0` means it can't mint. |
+| `ssh_key` | `"SHA256:..."` | An SSH public key, or its fingerprint. The token then works only over SSH connections that prove that key, never over HTTP. |
+
+{/* Re-link "usage data" to /sprites-2/usage-and-billing when that guide ships (on hold, docs-tracking#410). */}
+
+A child can't be wider than its parent. Asking for more than the parent allows, such as an action the parent doesn't have, returns `400`.
+
+### Actions
+
+These are the actions you can list for each Sprite in `sprites`:
+
+| Action | Allows |
+|---|---|
+| `read` | Seeing the Sprite, its logs and its discovery info |
+| `create` | Creating new Sprites (give it on `*`, usually with `name_prefix`) |
+| `exec` | Running commands |
+| `fs` | Writing files through the API (also needs `exec`) |
+| `console` | Interactive console sessions |
+| `start`, `stop` | Waking and stopping the Sprite |
+| `destroy` | Deleting the Sprite |
+| `checkpoint`, `restore`, `fork` | [Checkpoints, restores and forks](/concepts/checkpoints) |
+| `services` | Managing its [services](/concepts/services) |
+| `update` | Changing its network policy. Changing URL settings, labels or config such as CPU, memory and disk also needs organization admin rights, so a child limited to particular Sprites can't change them. |
+| `automations` | Managing its [automations](/sprites-2/automations). Writing one also needs `start`, `stop` and `exec`. |
+| `proxy` | Reaching its web services through its URLs (`read` alone doesn't) |
+
+<Note>
+A Sprite named in `sprites` is matched by its ID, which is looked up when the token is minted. The Sprite must already exist, otherwise you get `400 unknown sprite`. If you delete it and create a new one with the same name, the old token doesn't cover the new one.
+</Note>
+
+## Common recipes
+
+**Run commands in one existing Sprite for an hour.** The agent can't create, stop or delete anything:
+
+```bash
+curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$API_VERSION" -H "$JSON" -d '{
+    "description": "review-bot", "ttl": 3600,
+    "sprites": {"review-sandbox": ["read", "exec", "fs"]}}'
+```
+
+**A sandbox agent that manages its own Sprites.** It creates, wakes, stops and deletes only Sprites named `sandbox-42-...`, at most 10 of them:
+
+```bash
+curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$API_VERSION" -H "$JSON" -d '{
+    "description": "sandbox-42", "ttl": 604800,
+    "name_prefix": "sandbox-42-", "max_sprites": 10,
+    "sprites": {"*": ["read", "create", "start", "stop", "destroy", "exec", "fs"]}}'
+```
+
+**A usage dashboard token.** It reads usage data and can't see any Sprites (`GET /sprites` returns an empty list):
+
+```bash
+curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$API_VERSION" -H "$JSON" -d '{
+    "description": "grafana", "ttl": 31536000, "privileges": ["usage.read"]}'
+```
+
+**Mint tokens for a batch of agents.** Save each token to a file as you go, so you can hand it out and revoke it later:
+
+```bash
+mkdir -p tokens && chmod 700 tokens
+for n in 1 2 3; do
+  curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+    -d "{\"description\":\"agent-$n\",\"ttl\":86400,\"name_prefix\":\"agent-$n-\",\"max_sprites\":3,
+         \"sprites\":{\"*\":[\"read\",\"create\",\"exec\",\"fs\"]}}" \
+    | jq -r '.token' > "tokens/agent-$n"
+done
+```
+
+## Let a child mint its own children
+
+An orchestrator agent might need to hand out tokens to sub-agents itself. Give its token `mint_ttl`:
+
+```bash
+curl -sS -X POST "$API/tokens" -H "$AUTH" -H "$API_VERSION" -H "$JSON" -d '{
+    "description": "orchestrator", "ttl": 86400, "mint_ttl": 3600,
+    "name_prefix": "job-", "sprites": {"*": ["read", "create", "exec"]}}'
+```
+
+The orchestrator can now mint children of its own, using its token as the parent:
+
+```bash
+ORCHESTRATOR_AUTH="Authorization: Bearer $ORCHESTRATOR_TOKEN"
+
+curl -sS -X POST "$API/tokens" -H "$ORCHESTRATOR_AUTH" -H "$API_VERSION" -H "$JSON" -d '{
+    "description": "job-17 worker", "ttl": 1800,
+    "sprites": {"job-17": ["read", "exec"]}}'
+```
+
+The rules:
+
+- Each grandchild's `ttl` must be no more than the orchestrator's `mint_ttl`. Asking for more returns `403 ... token_mint_ttl`.
+- A grandchild keeps all of the orchestrator's limits (here, the `job-` prefix) and can only narrow them. Asking for an action the orchestrator doesn't have returns `400 the child token would allow more than its parent`.
+- A token with `max_sprites` can't mint at all, because each child would get a fresh allowance. Put the create limit on the tokens at the bottom of the tree instead.
+- A token eight levels below its root can't mint.
+- A child can never create a root token, whatever it's allowed to do.
+
+## Revoke tokens
+
+There are two ways to revoke, and both need a token that may administer the organization, such as your dashboard token. A child narrowed with `sprites`, `name_prefix`, `labels`, `services`, `connectors` or `privileges` can't revoke tokens, list them or create root tokens. A child limited only by its `ttl` (or `mint_ttl` or `max_sprites`) can list and revoke any token in the organization, root tokens included, so narrow every child you hand to an agent.
+
+**Revoke one child.** Delete it by its `id`, or send its token value. Its parent and its siblings keep working, and any children it minted are revoked with it:
+
+<CodeGroup>
+```bash By ID
+curl -sS -X DELETE "$API/tokens/ROOT_ID:CHILD_ID" -H "$AUTH" -H "$API_VERSION"
+```
+
+```bash By token value
+curl -sS -X POST "$API/tokens/revoke" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"token": "fm2_..."}'
+```
+</CodeGroup>
+
+Both return `204`. The child then gets `401 authentication failed`, after a short delay on some API servers while their caches are invalidated (see below). Copies narrowed from it [without the API](#narrow-a-token-without-the-api) stop working with it.
+
+{/* 16 Dec: tested on a Sprites 2 org. revoking an orchestrator child by value also revoked the grandchild it minted (both 401), while the root and a sibling kept working. Kate's Oct warning no longer applies. */}
+
+**Revoke a root token and its whole family.** List the root tokens to find the id, then delete it:
+
+```bash
+curl -sS "$API/tokens" -H "$AUTH" -H "$API_VERSION"
+
+curl -sS -X DELETE "$API/tokens/TOKEN_ID" -H "$AUTH" -H "$API_VERSION"
+```
+
+This revokes the root and every token minted from it, at any depth. The API runs on several servers, and each one caches token checks. A revocation reaches the other servers when those caches are invalidated, so another server may accept a revoked token for a short time.
+
+<Tip>
+`GET /tokens` lists only root tokens. Children never appear in it. If you want to revoke agents one at a time, save each child's `id` or token when you mint it. Otherwise your only options are waiting for it to expire or revoking the whole root.
+
+For a kill switch for a group of agents, create a separate root token for that group in the dashboard and mint their children from it. Deleting that root ends all of them without affecting anything else.
+</Tip>
+
+## Narrow a token without the API
+
+Anyone holding a token can make a narrower copy of it offline by adding restrictions with a Fly macaroon library ([Go](https://github.com/superfly/macaroon), [Elixir](https://hex.pm/packages/macfly)). Such a copy can only ever do less, and it stops working when the token it came from does. It can't be revoked on its own, though, so use `POST /tokens` when you need that. The restriction formats are described in the [OpenAPI spec](https://api.sprites.dev/openapi.json?version=2026-12-01).
+
+Without a macaroon library, `POST /tokens/attenuate` makes the same kind of copy. It takes the fields of `POST /tokens`, with `ttl` optional, and stores nothing.
+
+## Errors
+
+| Status | Message | What it means |
+|---|---|---|
+| 400 | `ttl must be a positive number of seconds, at most a year` | `ttl` is missing or too long. Any narrowing field, such as `name_prefix` or `sprites`, makes the request a child request, which needs `ttl`. |
+| 400 | `the child token would allow more than its parent (...)` | You asked for something the parent token doesn't have. |
+| 400 | `unknown action "..."` or `unknown sprite "..."` | A typo in an action, or a Sprite in `sprites` that doesn't exist. |
+| 403 | `token does not allow this request: token_mint_ttl` | The parent has no `mint_ttl`, or `ttl` is longer than it, or a child limited only by `ttl` or `mint_ttl` asked for a root token. |
+| 403 | `token does not allow this request: resource_unspecified` | A narrowed child, such as one with `sprites`, tried an organization action: listing or revoking tokens, or creating a root token. |
+| 403 | `a token with a create limit cannot mint children: each would get the limit anew` | The parent has `max_sprites`. |
+| 403 | `a time-limited token cannot create a new root token; mint a child token with a ttl instead` | You asked for a root token, with no `ttl`, using a root token that has an expiry, such as a dashboard token created with one. Use a root token without an expiry. |
+| 403 | `token does not allow this request: sprite_create_limit` | The token has already created its `max_sprites`. |
+| 403 | `this token cannot choose sprite labels` | A token with a `labels` limit tried to create a Sprite. |
+| 403 | `token does not allow this request: sprite_name_prefix` | The Sprite name doesn't start with the token's prefix. |
+| 403 | `token does not allow this request: sprite_action_not_allowed (:stop)` | The action isn't in the token's `sprites` list. |
+| 401 | `token expired` | The token, or one of the tokens it was minted from, has expired. |
+| 401 | `authentication failed` | The token was revoked, or isn't a valid token. |

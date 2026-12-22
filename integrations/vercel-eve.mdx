@@ -109,7 +109,7 @@ Session Sprites are named `<namespace>-<hash of session id>` and templates `<nam
 
 ## Network policy
 
-`open()` takes `networkPolicy`, and the sandbox has `setNetworkPolicy()`. Both accept `"allow-all"`, `"deny-all"` or `{ allow: [...domains] }`, which map onto the Sprite's [network policy](/concepts/networking). Sprites filter egress by domain, so subnets and per-request rules throw.
+`open()` takes `networkPolicy`, and the sandbox has `setNetworkPolicy()`. Both accept `"allow-all"`, `"deny-all"` or `{ allow: [...domains] }`, which map onto the Sprite's [network policy](/sprites-1/concepts/networking). Sprites filter egress by domain, so subnets and per-request rules throw.
 
 ## Limitations
 
@@ -129,7 +129,7 @@ Session Sprites are named `<namespace>-<hash of session id>` and templates `<nam
   <Card title="Sprites 2" icon="sparkles" href="/sprites-2/overview">
   Forking, limits and how to get access
 </Card>
-  <Card title="Checkpoints" icon="layers" href="/concepts/checkpoints">
-  How checkpoints work
+  <Card title="Forking and templates" icon="layers" href="/concepts/checkpoints">
+  How checkpoints and forks work
 </Card>
 </CardGroup>

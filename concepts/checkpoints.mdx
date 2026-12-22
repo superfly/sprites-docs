@@ -1,146 +1,241 @@
 ---
-title: Checkpoints
-description: "Snapshot a Sprite's filesystem with sprite checkpoint create, roll back with sprite restore, browse old versions in /.sprite/checkpoints, and prune them."
+title: Forking and templates
+sidebarTitle: "Forking"
+description: "Build an environment once, checkpoint it, and fork it into as many independent Sprites as you need."
 ---
 
-import Sprites1Legacy from '/snippets/sprites-1-legacy.mdx';
+{/* Ported from s2docs content/features/forking-and-templates.md (Kate, written 29 Oct against the shiny-sprites org). Examples not yet re-tested on the current API. */}
+{/* 17 Dec (jphenow): every flyctl example on this page run with fly v0.5.37 on a Sprites 2 org. checkpoint create takes no ID (it names them v1, v2, ...), so the flyctl restore uses the printed ID; restore asks for confirmation unless --yes. A fourth fork in about 10 s got "Rate limited. Try again in 3s." flyctl exec has no default time limit, so the setup example has no timeout. */}
 
-<Sprites1Legacy />
+<Note>
+Using Sprites 1? See [Checkpoints](/sprites-1/concepts/checkpoints).
+</Note>
 
-Persistence keeps your filesystem across pauses on its own: you don't ask for it, and it's always there. A checkpoint is the other half. It's a save point you create on purpose, a snapshot of the filesystem at one moment that you can return to later.
+A checkpoint saves a Sprite's filesystem and its services at a moment in time. From a checkpoint you can:
 
-Reach for a checkpoint before anything you might want to undo: a dependency upgrade, a destructive refactor, an experiment an agent runs unattended. Take the checkpoint, do the risky thing, and if it goes wrong, you can restore.
+- **Restore:** roll the same Sprite back to it.
+- **Fork:** create a new, independent Sprite from it.
 
-## What a checkpoint captures
+Together, these give you templates. Set up an environment once (install packages, clone code, configure services), checkpoint it, then fork it for each new workload, such as one fork per job or one per customer. Forks share unchanged storage with the checkpoint, so they're fast to create, and anything they write afterward is private to them.
 
-A checkpoint snapshots the writable filesystem overlay: everything you've added on top of the base image. It does not touch the base image itself, and it does not capture anything that only lives in memory.
+## What a checkpoint includes
 
-| Captured | Not captured |
-|----------|--------------|
-| Files and directories | Running processes |
-| Installed packages | In-memory state |
-| Config files and dotfiles | Open network connections |
-| Databases on disk (SQLite, etc.) | |
+A checkpoint holds the whole filesystem and the managed service definitions. Everything else belongs to the Sprite, and what happens to it depends on the operation:
 
-This is the same line [Lifecycle and Persistence](/concepts/lifecycle) draws between disk and memory: disk is in the snapshot, memory is not. After a restore, [Services](/concepts/services) come back from their on-disk definitions the way they do after a cold wake. A process you started by hand does not.
+| Setting | Restore | Fork |
+|---------|---------|------|
+| Filesystem and services | From the checkpoint | From the checkpoint |
+| Labels | Unchanged | Copied from the source Sprite as it is now |
+| CPU, RAM and disk config | Unchanged | Copied from the source Sprite as it is now |
+| URL public and private settings | Unchanged | Not copied: services start private |
+| [Network policy](/sprites-2/egress-policies) | Unchanged | Copied from the source Sprite as it is now |
+{/* 15 Dec: a fork of a Sprite with a network policy had the same policy; the fork code copies labels, config, secrets and network policy from the source's current state. The beta source said "Not copied". */}
 
-## Creating a checkpoint
+"As it is now" means the source's settings at the time you fork, not at the time of the checkpoint.
 
-One command snapshots the current state and returns a versioned ID. Add a comment so the ID means something later.
+A fork also gets the source checkpoint's [automations](/sprites-2/automations), and the ones that were enabled are active in the fork.
+
+Service grants aren't copied, but they match Sprites by label, and a fork gets its source's labels. So a fork can reach, and be reached by, the same services as its source. See [Internal network](/sprites-2/internal-network).
+{/* 15 Dec: tested, a fork got its source's labels and reached the source's granted service. The beta source table said grants are "Not copied": true of the grant records, but label grants still match. */}
+
+<Note>
+A checkpoint captures the filesystem, not memory. Running processes aren't frozen. Services start fresh after a restore or fork.
+</Note>
+
+## Build and use a template
+
+The flyctl examples need [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later. The HTTP examples use the variables from [Get started with Sprites 2](/quickstart).
+
+### Create the template Sprite
 
 <CodeGroup>
-```bash cmd
-sprite checkpoint create --comment "Clean Python 3.11 + Node 20 setup"
+```bash flyctl
+fly sprites create -o my-org template --skip-console
 ```
-```output output
-Checkpoint created: v1
+
+```bash SSH
+ssh my-org@sprites.dev sprite create template
 ```
 </CodeGroup>
 
-It runs copy-on-write, so it's fast and doesn't interrupt the Sprite. Work keeps going while the snapshot is taken. IDs are sequential (`v0`, `v1`, `v2`, and so on). For the full command surface, including `list`, `info`, and `delete`, see the [CLI Commands reference](/cli/commands#checkpoints).
+### Set it up
 
-## Restoring a checkpoint
+Do whatever every workload needs. For example:
 
-Restoring replaces the writable overlay with the saved state and restarts the environment. The base image is untouched.
-
-```bash
-sprite restore v1
+<CodeGroup>
+```bash flyctl
+fly sprites exec -o my-org -s template -- sh -lc \
+  'git clone https://github.com/acme/agent.git /home/sprite/agent && cd /home/sprite/agent && npm ci'
 ```
 
-`sprite restore v1` is the alias for `sprite checkpoint restore v1`. The restore is asynchronous: the command returns right away, the environment restarts, and active sessions are terminated. A following `sprite exec` automatically retries while the Sprite is still coming back up.
+```bash SSH
+ssh my-org@sprites.dev sprite exec template --timeout-ms 600000 \
+  'git clone https://github.com/acme/agent.git /home/sprite/agent && cd /home/sprite/agent && npm ci'
+```
+</CodeGroup>
+
+Register any services the workloads should run. Inside the Sprite:
+
+```bash
+sprite-env service register http --port 8080 --restart always \
+  -- /bin/sh -lc 'cd /home/sprite/agent && npm start'
+```
+
+### Checkpoint it
+
+<CodeGroup>
+```bash flyctl
+fly sprites checkpoint create -o my-org -s template --comment "agent deps installed"
+```
+
+```bash SSH
+ssh my-org@sprites.dev checkpoint template v1
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites/template/checkpoint" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"id":"v1","comment":"agent deps installed"}'
+```
+</CodeGroup>
+
+Over HTTP, if you leave out the ID, checkpoints are named `v1`, `v2` and so on. flyctl always names them that way and prints the ID. Over SSH, the ID is required. IDs can't be reused.
+
+### Fork it
+
+<CodeGroup>
+```bash flyctl
+fly sprites fork -o my-org template --checkpoint v1 --name job-001
+```
+
+```bash SSH
+ssh my-org@sprites.dev fork template v1 job-001
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"id":"v1","new_sprite_name":"job-001"}'
+```
+</CodeGroup>
+
+`job-001` is a full, independent Sprite with its own copy of the filesystem, the checkpoint's services, and the template's current config and labels. A new fork starts out stopped and wakes on first use. Over SSH and HTTP, the stream ends with a `fork` event containing the new Sprite. If you don't give a name, the fork is called `template-fork-RANDOM`.
+
+### Fork many at once
+
+A loop creates a fleet:
+
+<CodeGroup>
+```bash flyctl
+for i in $(seq -f '%03g' 1 50); do
+  fly sprites fork -o my-org template --checkpoint v1 --name "job-$i"
+  sleep 6
+done
+```
+
+```bash HTTP API
+for i in $(seq -f '%03g' 1 50); do
+  curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+    -d "{\"id\":\"v1\",\"new_sprite_name\":\"job-$i\"}" | tail -n1
+  sleep 6
+done
+```
+</CodeGroup>
+
+<Tip>
+If a fork fails with `fork_source_busy` (409), retry it. For `429` rate limits, wait briefly and retry. flyctl reports these as a `Rate limited` error that says how long to wait. Each fork also counts as a Sprite create against your plan's limit, which is 10 a minute on the Free plan, so both loops pause 6 seconds between forks. Forks from one Sprite are also limited to 30 a minute.
+{/* 18 Dec: sprite_forks.ex calls create_prepared_compute, which goes through ProviderOrg.admit_create (a fixed one-minute window); plans.ex gives Initiate 10 a minute, and pre-web#5247 Pay As You Go orgs keep that until backfilled (see overview.mdx Limits). A fork took about 1 s live, so sleep 6 stays under 10 a minute. kcmartin's review of #340. */}
+</Tip>
+
+### Update the template
+
+When your dependencies change, update the template Sprite and take a new checkpoint, such as `v2`. New forks use `v2`. Existing forks are unaffected.
+
+## Restore a Sprite
+
+Checkpoint before anything risky, such as migrations, upgrades or destructive changes, and roll back if it goes wrong:
+
+<CodeGroup>
+```bash flyctl
+fly sprites checkpoint create -o my-org -s dev --comment "before upgrade"
+# ... do the risky thing ...
+fly sprites restore -o my-org -s dev v1   # the ID that checkpoint create printed
+```
+
+```bash SSH
+ssh my-org@sprites.dev checkpoint dev before-upgrade
+# ... do the risky thing ...
+ssh my-org@sprites.dev restore dev before-upgrade
+```
+
+```bash HTTP API
+curl -sS -X POST "$API/sprites/dev/checkpoint" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"id":"before-upgrade"}'
+curl -sS -X POST "$API/sprites/dev/restore" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"id":"before-upgrade"}'
+```
+</CodeGroup>
 
 <Warning>
-**Restore is destructive. Checkpoint first.**
-
-Restoring overwrites your current filesystem with the checkpoint's, and the state you replace is not backed up for you. If there's unsaved work you want to keep, create a checkpoint before you restore. Once the restore runs, the previous state is gone unless you captured it.
+Restore replaces the Sprite's filesystem and services and restarts it. Anything written since the checkpoint is gone.
 </Warning>
 
-## Browsing without restoring
-
-The last five checkpoints are mounted read-only at `/.sprite/checkpoints/` inside the Sprite. You can read or diff a previous state without restoring it, which is the quick way to check what changed before you decide to roll back.
+Inside a Sprite, you can take a checkpoint yourself:
 
 ```bash
-# Compare a file against how it looked in v34
-diff /.sprite/checkpoints/v34/etc/hosts /etc/hosts
+sprite-env checkpoints create --comment "deps installed"
 ```
 
-## Automatic checkpoints
+Run it from a shell or a service in the Sprite. Through the HTTP exec API, it returns `409`.
 
-Alongside the checkpoints you take by hand, the platform creates its own in the background as you work. They're tagged automatic and given `auto-` IDs, so they stay separate from your `v0`, `v1`, `v2` series and never consume a version number.
+## Manage checkpoints
 
-They're hidden by default. List them with `--include-auto`:
-
-```bash
-sprite checkpoint list --include-auto
+<CodeGroup>
+```bash flyctl
+fly sprites checkpoint list -o my-org -s dev
+fly sprites checkpoint info -o my-org -s dev v1
+fly sprites checkpoint delete -o my-org -s dev v1
 ```
 
-You restore one exactly like any other checkpoint, by ID. Treat them as a safety net, not a plan: they carry no comment describing what they captured, and older ones are pruned over time. For anything you specifically want to be able to return to, take your own checkpoint with a comment.
-
-## Checkpointing from inside the Sprite
-
-Agents and scripts running inside a Sprite can manage their own checkpoints, which is what makes them useful for unattended work: snapshot before a risky step, restore if it fails, all without anything outside the Sprite coordinating it.
-
-The `sprite-env` CLI is the simplest path:
-
-```bash
-sprite-env checkpoints create --comment "before migration"
-sprite-env checkpoints list
-sprite-env checkpoints restore v4
+```bash SSH
+ssh my-org@sprites.dev checkpoint list dev
+ssh my-org@sprites.dev checkpoint delete dev before-upgrade
 ```
 
-Or talk to the management socket directly. `GET /v1/checkpoints` lists them; `POST /v1/checkpoint` creates one and streams progress as NDJSON.
+```bash HTTP API
+curl -sS "$API/sprites/dev/checkpoints" -H "$AUTH" -H "$API_VERSION"
+curl -sS "$API/sprites/dev/checkpoints/before-upgrade" -H "$AUTH" -H "$API_VERSION"
+curl -sS -X DELETE "$API/sprites/dev/checkpoints/before-upgrade" -H "$AUTH" -H "$API_VERSION"
+```
+</CodeGroup>
 
-```bash
-curl --unix-socket /.sprite/api.sock \
-     -H "Content-Type: application/json" \
-     http://sprite/v1/checkpoints
+With flyctl, `restore` and `checkpoint delete` ask for confirmation unless you pass `--yes`.
+
+## Disposable forks
+
+Add `--ephemeral-disk` to get a fork whose disk resets to the checkpoint on every cold start. Use it for scratch work you want to throw away and rerun from a clean state:
+
+<CodeGroup>
+```bash flyctl
+fly sprites fork -o my-org template --checkpoint v1 --name scratch --ephemeral-disk
 ```
 
-The self-checkpointing pattern is the payoff: checkpoint before something risky, run it, restore on failure.
-
-```bash
-sprite-env checkpoints create --comment "pre-experiment"
-
-# Try something that might not work
-rm -rf node_modules && npm install
-
-# If it broke, roll back to the checkpoint above
-sprite-env checkpoints restore v4
+```bash SSH
+ssh my-org@sprites.dev fork template v1 scratch --ephemeral-disk
 ```
 
-The behavior an agent relies on is documented inside every Sprite at `/.sprite/llm.txt`, which is read-only reference, not a control file.
-
-## Checkpoints are not version control
-
-A checkpoint captures environment state, not code history. It's a fast undo for setup, config, and the moving parts around your work. It is not a substitute for Git, which is where your code and its history belong. Use both: commit your code, checkpoint the environment around it.
-
-```bash
-git commit -am "Save progress"
-sprite checkpoint create --comment "tests green"
+```bash HTTP API
+curl -sS -X POST "$API/sprites/template/fork" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
+  -d '{"id":"v1","new_sprite_name":"scratch","ephemeral_disk":true}'
 ```
+</CodeGroup>
 
-## Storage and cleanup
+See [Disks](/sprites-2/disks) for details.
 
-Checkpoints live in durable object storage and are copy-on-write: a new checkpoint only stores the blocks that changed since the last one, so incremental snapshots stay small. You're billed for the blocks actually kept, and deleting a checkpoint frees that space right away.
+## Limits
 
-A couple of rules worth knowing:
+- Checkpoint, restore and fork: 30 each per minute for each Sprite.
+- Each Sprite keeps its last 100 checkpoints.
+- A checkpoint can have 10,000 live forks, or 100 if its Sprite is itself a fork. Deleting forks frees their slots.
+- Fork chains can go 8 levels deep.
+- Sprites with an ephemeral disk can't be checkpointed, restored or forked.
 
-- You can't delete the checkpoint you're currently on. Restore to another one first, then delete it.
-- Keep at least one known-good checkpoint as a fallback, and prune the rest periodically so old state doesn't pile up.
-
-## Related documentation
-
-<CardGroup cols={2}>
-  <Card title="CLI Commands" icon="terminal" href="/cli/commands#checkpoints">
-  Full reference for sprite checkpoint create, list, info, delete, and restore
-</Card>
-  <Card title="Lifecycle and Persistence" icon="layer" href="/concepts/lifecycle">
-  How automatic persistence keeps your filesystem across pauses
-</Card>
-  <Card title="Services" icon="gear" href="/concepts/services">
-  Processes the runtime brings back after a restore or cold wake
-</Card>
-  <Card title="Working with Sprites" icon="terminal" href="/working-with-sprites">
-  Interaction modes and the filesystem in practice
-</Card>
-</CardGroup>
+See [Limits](/sprites-2/overview#limits) for the rest.

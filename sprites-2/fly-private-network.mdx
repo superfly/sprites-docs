@@ -64,12 +64,19 @@ curl -sS -X POST "$API/oauth/connections/fly" -H "$AUTH" -H "$JSON" \
   -d "$(jq -n --arg t "$FLY_TOKEN" '{token: $t, access_policy: {sprite_labels: ["fly"]}}')"
 ```
 
-Then label the Sprites that should have access:
+Then label the Sprites that should have access. The flyctl example needs flyctl v0.5.34 or later:
 
-```bash
+<CodeGroup>
+```bash flyctl
+fly sprites labels add -o my-org fly my-worker
+```
+
+```bash HTTP API
 curl -sS -X PUT "$API/sprites/my-worker" -H "$AUTH" -H "$API_VERSION" -H "$JSON" \
   -d '{"add_labels": ["fly"]}'
 ```
+</CodeGroup>
+{/* 17 Dec (jphenow): fly v0.5.37 labels add tested on a Sprites 2 org. flyctl has no command for the connection itself, so the rest of this page stays HTTP only. */}
 
 Those Sprites can reach your whole private network until you [limit the destinations](#limit-what-sprites-can-reach).
 
