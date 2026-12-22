@@ -80,6 +80,7 @@
               "integrations/cortex-code",
               "integrations/perplexity",
               "integrations/nanocode",
+              "integrations/pi-roam",
               "integrations/platform-integrations"
             ]
           },
