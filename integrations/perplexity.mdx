@@ -4,14 +4,14 @@ description: "Connect a Sprite to Perplexity Computer, verify the connection, an
 ---
 
 <Info>
-This is an early guide. We tested installing the CLI on a Sprite, starting sign-in, and keeping files across sleep. We haven't yet paired the Sprite in a browser or run a full Perplexity Computer session.
+This is an early guide. We installed the CLI on a Sprite, started sign-in, and confirmed that files survived sleep. We haven't tested browser pairing or reconnecting after sleep. We also haven't run the Perplexity Computer session that verifies the checksum and edits a file on the Sprite.
 </Info>
 
 [Perplexity Computer](https://www.perplexity.ai/computer) runs the agent in Perplexity's cloud. When you select a Sprite as the [connected device](https://github.com/perplexityai/perplexity/blob/main/docs/harness/devices.md), Computer runs commands and reads and writes files on the Sprite. You don't need to expose a port or install the Perplexity CLI on your laptop.
 
 ## Before you begin
 
-- Install [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later on your laptop and sign in with `fly auth login`. Replace `my-org` with your [Sprites 2 organization](/sprites-2/getting-started)'s slug in the commands below.
+- Install [flyctl](https://fly.io/docs/flyctl/install/) v0.5.34 or later on your laptop and sign in with `fly auth login`. Replace `my-org` with the slug of your [Sprites 2 organization](/quickstart).
 - Sign in to Perplexity in your browser with a Pro, Max or Enterprise account that has Computer access and available credits. The [Perplexity CLI](https://github.com/perplexityai/perplexity) uses your Perplexity account, not a Search API key.
 
 <Warning>
