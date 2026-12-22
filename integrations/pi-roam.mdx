@@ -1,6 +1,6 @@
 ---
 title: Pi Roam
-description: "Connect Pi Roam to Fly MCP or run the Roam server on a private Sprite that wakes when you open its URL."
+description: "Connect Pi Roam to Fly MCP, use a Sprite as a Roam machine or run the Roam server on a private Sprite that wakes when you open its URL."
 ---
 
 {/* From the PR description (#347): tested Roam through the Fly.io sign-in page, authenticated HTTPS requests waking the Sprite, and Roam reopening a saved project after a cold boot. Not tested: MCP tool discovery or calls after sign-in, Fly.io sign-in on a second device, a live model request. */}
@@ -11,7 +11,23 @@ This is an early guide, and we haven't tested the full workflow. That includes l
 
 If you already run [Pi Roam](https://docs.earendil.com/pi/latest/roam), [connect it to Fly MCP](#connect-roam-to-fly-mcp) to give your agent access to Fly.io tools, including Sprites. Your agent stays on its current machine.
 
-If you want to close your laptop and come back to the same Linux workspace from another device, [run Roam on a Sprite](#run-roam-on-a-sprite). The Sprite keeps your files and Roam settings while it sleeps. You can use either setup independently.
+If you want Roam to read files, run commands and open terminals on a Sprite, [use the Sprite as a Roam machine](#use-a-sprite-as-a-roam-machine). Your Roam server stays where it is.
+
+If you want to close your laptop and come back to the same Linux workspace from another device, [run Roam on a Sprite](#run-roam-on-a-sprite). The Sprite keeps your files and Roam settings while it sleeps. You can use each of the three setups independently.
+
+## Use a Sprite as a Roam machine
+
+The [Fly Sprite plugin](https://github.com/superfly/pi-roam-sprites) adds **Fly Sprite** to the machines you can choose for a Roam project.
+
+Pi owners can attach an existing Sprite or create a private one, renew its access, save and restore checkpoints and fork a checkpoint into a new Sprite.
+
+Install the alpha plugin from GitHub on the Roam host. We tested this command on Pi Roam 1.11.0.
+
+```bash
+pi-roam plugin install https://github.com/superfly/pi-roam-sprites.git
+```
+
+Follow the [plugin README](https://github.com/superfly/pi-roam-sprites#readme) for setup, token permissions and billing.
 
 ## Before you begin
 
