@@ -78,6 +78,7 @@
               "integrations/devin-outposts",
               "integrations/vercel-eve",
               "integrations/cortex-code",
+              "integrations/perplexity",
               "integrations/nanocode",
               "integrations/platform-integrations"
             ]
