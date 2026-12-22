@@ -126,7 +126,15 @@
         "asyncapi": {
           "source": "api/2026-12-01/asyncapi.json",
           "directory": "api/2026-12-01"
-        }
+        },
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/2026-12-01/index"
+            ]
+          }
+        ]
       },
       {
         "tab": "Sprites 1 API",
@@ -137,7 +145,15 @@
         "asyncapi": {
           "source": "api/2026-01-09/asyncapi.json",
           "directory": "api"
-        }
+        },
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/index"
+            ]
+          }
+        ]
       }
     ]
   }
