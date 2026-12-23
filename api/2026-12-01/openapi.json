@@ -12302,7 +12302,8 @@
     },
     "/v1/sprites/{name}/fs/write": {
       "put": {
-        "description": "The body is the file's bytes. Send `Content-Type: application/octet-stream`; another type may be parsed as a form and the file written empty. Starts a stopped Sprite. If the provider connection closes before the result arrives, answers 503 `control_plane_unavailable`. The write may have partially or fully completed; verify the file's state before retrying. Answers 429 `concurrency_limited` with a `Retry-After` header when the Sprite has too many writes in progress at once (about 16); the file is unchanged, so send it again.",
+        "deprecated": true,
+        "description": "The file must not exceed 16 MiB. Starts a stopped Sprite. If the provider connection closes before the result arrives, answers 503 `control_plane_unavailable`. The write may have partially or fully completed, so verify the file's state before retrying. If the Sprite has too many in progress writes (about 16), answers 429 `concurrency_limited` with a `Retry-After` header.",
         "operationId": "write_file",
         "parameters": [
           {
@@ -12519,7 +12520,10 @@
         "summary": "Write a file",
         "tags": [
           "Filesystem"
-        ]
+        ],
+        "x-mint": {
+          "content": "<Warning>For interacting with the Sprite's filesystem, use `cat`/`rsync` over `/exec` or SFTP over direct guest SSH.</Warning>"
+        }
       }
     },
     "/v1/sprites/{name}/keep-awake": {
