@@ -6,28 +6,14 @@ description: "Connect Pi Roam to Fly MCP, use a Sprite as a Roam machine or run 
 {/* From the PR description (#347): tested Roam through the Fly.io sign-in page, authenticated HTTPS requests waking the Sprite, and Roam reopening a saved project after a cold boot. Not tested: MCP tool discovery or calls after sign-in, Fly.io sign-in on a second device, a live model request. */}
 
 <Info>
-This is an early guide, and we haven't tested the full workflow. That includes listing and calling Fly MCP tools after sign-in, signing in to Fly.io on a second device and running a live model request.
+This is an early guide. We haven't tested listing or calling Fly MCP tools after sign-in, signing in to Fly.io on a second device or a live model request.
 </Info>
 
 If you already run [Pi Roam](https://docs.earendil.com/pi/latest/roam), [connect it to Fly MCP](#connect-roam-to-fly-mcp) to give your agent access to Fly.io tools, including Sprites. Your agent stays on its current machine.
 
 If you want Roam to read files, run commands and open terminals on a Sprite, [use the Sprite as a Roam machine](#use-a-sprite-as-a-roam-machine). Your Roam server stays where it is.
 
-If you want to close your laptop and come back to the same Linux workspace from another device, [run Roam on a Sprite](#run-roam-on-a-sprite). The Sprite keeps your files and Roam settings while it sleeps. You can use each of the three setups independently.
-
-## Use a Sprite as a Roam machine
-
-The [Fly Sprite plugin](https://github.com/superfly/pi-roam-sprites) adds **Fly Sprite** to the machines you can choose for a Roam project.
-
-Pi owners can attach an existing Sprite or create a private one, renew its access, save and restore checkpoints and fork a checkpoint into a new Sprite.
-
-Install the alpha plugin from GitHub on the Roam host. We tested this command on Pi Roam 1.11.0.
-
-```bash
-pi-roam plugin install https://github.com/superfly/pi-roam-sprites.git
-```
-
-Follow the [plugin README](https://github.com/superfly/pi-roam-sprites#readme) for setup, token permissions and billing.
+If you want to close your laptop and come back to the same Linux workspace from another device, [run Roam on a Sprite](#run-roam-on-a-sprite). The Sprite keeps your files and Roam settings while it sleeps. You can use any of these setups on its own.
 
 ## Before you begin
 
@@ -57,7 +43,9 @@ To run Roam on a Sprite, you need:
     Select **fly → Sign in**. If the browser doesn't open, choose **Open fly to sign in**. Sign in to Fly.io, select the organization that owns your test Sprite and limit access to Sprites whose names start with a narrow prefix, such as `mcp-test`.
 
     <Warning>
-    In our test, Roam requested every permission Fly MCP advertised, including permission to delete apps and run commands on Machines. Approve only the permissions you need. This check doesn't need access to apps or Machines. A name prefix isn't read-only access, and the Sprite limit only caps how many Sprites Roam can create. If you can't narrow the request to that organization and prefix, cancel sign-in.
+    In our test, Roam asked for every permission Fly MCP offers, including deleting apps and running commands on Machines. Approve only what you need: this check doesn't need apps or Machines.
+
+    A name prefix limits which Sprites Roam can reach, but it doesn't make them read-only. The Sprite limit only caps how many Sprites Roam can create. If you can't limit the request to that organization and prefix, cancel sign-in.
     </Warning>
 
     If your browser can't reach Roam after sign-in, choose **Doesn't work?** in Roam and paste the complete final redirect URL into **Paste the address you ended up on**. Keep that URL private.
@@ -72,6 +60,20 @@ To run Roam on a Sprite, you need:
     Check that the list has only Sprites whose names start with your prefix. If the metadata has a `backend` field, check that it says `sprites_2`.
   </Step>
 </Steps>
+
+## Use a Sprite as a Roam machine
+
+The [Fly Sprite plugin](https://github.com/superfly/pi-roam-sprites) adds **Fly Sprite** to the machines you can choose for a Roam project.
+
+With it, Roam owners can attach an existing Sprite or create a private one, renew its access, save and restore checkpoints, and fork a checkpoint into a new Sprite.
+
+The plugin is in alpha. Install it from GitHub on the Roam host. We tested this with Pi Roam 1.11.0:
+
+```bash
+pi-roam plugin install https://github.com/superfly/pi-roam-sprites.git
+```
+
+Follow the [plugin README](https://github.com/superfly/pi-roam-sprites#readme) for setup, token permissions and billing.
 
 ## Run Roam on a Sprite
 
@@ -128,7 +130,7 @@ Use a dedicated Sprite and keep its URL private. Anyone who can direct a Roam ag
   </Step>
 </Steps>
 
-Configure a model provider in Roam before asking an agent to work.
+Before you ask an agent to work, set up a model provider in Roam. See the [Pi Roam docs](https://docs.earendil.com/pi/latest/roam).
 
 ## Keep Roam working while you're away
 
@@ -142,13 +144,13 @@ sprite-env keep-awake --for 45m
 
 Check the lease with `sprite-env keep-awake status` or end it early with `sprite-env keep-awake --release`. A lease lasts up to an hour. To keep going, renew it before it ends by running the command again.
 
-Only [turn off auto-idle](/keeping-sprites-running) for continuous work. Run this on your laptop:
+[Turn off auto-idle](/keeping-sprites-running) only for continuous work. Run this on your laptop:
 
 ```bash
 fly sprites config update -o my-org roam --no-auto-idle
 ```
 
-You'll pay for compute the whole time the Sprite runs, even when idle. To let it sleep again, run `fly sprites config update -o my-org roam --auto-idle`.
+You pay for compute the whole time the Sprite runs, even when it's idle. To let it sleep again, run `fly sprites config update -o my-org roam --auto-idle`.
 
 ## Related documentation
 
