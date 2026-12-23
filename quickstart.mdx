@@ -160,9 +160,9 @@ The examples use `my-org` as the organization slug. Replace it with your Sprites
     ```
     </CodeGroup>
 
-    flyctl and the HTTP API copy files up to 16 MiB, and the copy belongs to root. For larger files, use `scp` or SFTP.
+    With flyctl or the HTTP API, the copy belongs to root. The HTTP API takes files up to 16 MiB. For larger files, use flyctl v0.5.39 or later, `scp` or SFTP.
     {/* Root ownership: drop once s2_host#408 deploys, as in troubleshooting.mdx. */}
-    {/* flyctl#6157 (merged 18 Dec, not in v0.5.38) pushes larger files in 8 MiB parts. Drop flyctl from the 16 MiB sentence once a release has it. */}
+    {/* flyctl#6157 (merged 18 Dec) pushes larger files in 8 MiB parts. Tested live from another Sprite, not a laptop: sizes up to 1,000 MiB arrived with matching sha256. The fs/write limit is unchanged (sprites-api#3005 proposes raising it). */}
   </Step>
 
   <Step title="Put a web page online">
